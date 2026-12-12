@@ -63,8 +63,8 @@ BEGIN
     UPDATE ctl.ResourceRun SET status='RUNNING'
       WHERE run_id=@run_id AND resource_type=@resource_type AND status IN ('PENDING','RUNNING');
     IF @@ROWCOUNT<>1 THROW 51004,'Resource run is not startable.',1;
-    SELECT CONVERT(varchar(27),lower_utc,126)+'Z' AS lowerUtc,
-           CONVERT(varchar(27),upper_utc,126)+'Z' AS upperUtc,
+    SELECT CONVERT(varchar(27),r.lower_utc,126)+'Z' AS lowerUtc,
+           CONVERT(varchar(27),r.upper_utc,126)+'Z' AS upperUtc,
            CONVERT(char(10),p.extract_date,23) AS extractDate
       FROM ctl.ResourceRun r JOIN ctl.PipelineRun p ON p.run_id=r.run_id
       WHERE r.run_id=@run_id AND r.resource_type=@resource_type;
