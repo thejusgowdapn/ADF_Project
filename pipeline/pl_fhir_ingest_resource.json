@@ -158,7 +158,7 @@
                       "type": "Expression"
                     },
                     "folder": {
-                      "value": "@concat('source=hapi/resource=',pipeline().parameters.resourceType,'/extract_date=',activity('GetResourceWindow').output.resultSets[0].rows[0].extractDate,'/run_id=',pipeline().parameters.masterRunId)",
+                      "value": "@concat('source=hapi/resource=',pipeline().parameters.resourceType,'/extract_date=',activity('GetResourceWindow').output.resultSets[0].rows[0].extractDate,'/run_id=',toLower(pipeline().parameters.masterRunId))",
                       "type": "Expression"
                     },
                     "filename": {

@@ -17,7 +17,7 @@ BEGIN
     DECLARE @extract_date date=(SELECT extract_date FROM ctl.PipelineRun WHERE run_id=@run_id);
     IF @extract_date IS NULL THROW 51101,'Unknown run.',1;
     DECLARE @path nvarchar(800)=CONCAT('source=hapi/resource=',@resource_type,'/extract_date=',
-        CONVERT(char(10),@extract_date,23),'/run_id=',CONVERT(char(36),@run_id),'/page-',@page_no,'.json');
+        CONVERT(char(10),@extract_date,23),'/run_id=',LOWER(CONVERT(char(36),@run_id)),'/page-',@page_no,'.json');
     IF CHARINDEX('''',@path)>0 OR CHARINDEX('..',@path)>0 THROW 51102,'Invalid raw path.',1;
     DECLARE @sql nvarchar(max)=N'SELECT @out=CONVERT(nvarchar(max),BulkColumn COLLATE Latin1_General_100_CI_AS_SC_UTF8)
       FROM OPENROWSET(BULK '''+@path+N''', DATA_SOURCE=''FhirRaw'', SINGLE_CLOB, CODEPAGE=''65001'') AS f;';
