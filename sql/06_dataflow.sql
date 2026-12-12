@@ -43,7 +43,7 @@ BEGIN
             OR ISNULL(JSON_VALUE(resource_json,'$.resourceType'),'')<>resource_type
             OR NULLIF(JSON_VALUE(resource_json,'$.id'),'') IS NULL
             OR LEN(JSON_VALUE(resource_json,'$.id'))>64
-            OR PATINDEX('%[^a-zA-Z0-9.-]%',JSON_VALUE(resource_json,'$.id') COLLATE Latin1_General_100_BIN2)>0
+            OR PATINDEX('%[^-a-zA-Z0-9.]%',JSON_VALUE(resource_json,'$.id') COLLATE Latin1_General_100_BIN2)>0
             OR TRY_CONVERT(datetimeoffset(7),JSON_VALUE(resource_json,'$.meta.lastUpdated'),127) IS NULL)
             THROW 51302,'Invalid FHIR resource, ID, or timestamp.',1;
         INSERT stg.FhirResourceVersion
