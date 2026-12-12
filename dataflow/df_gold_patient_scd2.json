@@ -38,6 +38,9 @@
 					"name": "SetCurrent"
 				},
 				{
+					"name": "CandidateKey"
+				},
+				{
 					"name": "MarkUpsert"
 				}
 			],
@@ -63,13 +66,15 @@
 				"     asc(valid_from_raw, true),",
 				"     valid_to_raw = lead(valid_from_raw,1)) ~> Intervals",
 				"Intervals derive(is_current = iif(isNull(valid_to_raw),1,0)) ~> SetCurrent",
-				"SetCurrent alterRow(upsertIf(true())) ~> MarkUpsert",
+				"SetCurrent derive(candidate_key = sha2(256,concat(run_id,'|',fhir_id,'|',valid_from_raw))) ~> CandidateKey",
+				"CandidateKey alterRow(upsertIf(true())) ~> MarkUpsert",
 				"MarkUpsert sink(allowSchemaDrift: false,",
 				"     validateSchema: false,",
 				"     input(",
 				"          run_id as string,",
 				"          fhir_id as string,",
 				"          valid_from_raw as string,",
+				"          candidate_key as string,",
 				"          valid_to_raw as string,",
 				"          is_current as integer,",
 				"          attribute_hash as string,",
@@ -79,7 +84,7 @@
 				"     insertable:true,",
 				"     updateable:false,",
 				"     upsertable:true,",
-				"     keys:['run_id','fhir_id','valid_from_raw'],",
+				"     keys:['candidate_key'],",
 				"     format: 'table',",
 				"     skipDuplicateMapInputs: true,",
 				"     skipDuplicateMapOutputs: true,",
@@ -88,6 +93,7 @@
 				"          run_id,",
 				"          fhir_id,",
 				"          valid_from_raw,",
+				"          candidate_key,",
 				"          valid_to_raw,",
 				"          is_current,",
 				"          attribute_hash,",

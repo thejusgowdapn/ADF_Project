@@ -19,11 +19,13 @@ CREATE TABLE gold.PatientCandidate (
     run_id varchar(36) NOT NULL,
     fhir_id nvarchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
     valid_from_raw varchar(27) NOT NULL,
+    candidate_key varchar(64) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
     valid_to_raw varchar(27) NULL,
     is_current int NOT NULL,
     attribute_hash varchar(64) NOT NULL,
     tracked_json nvarchar(max) NOT NULL CHECK(ISJSON(tracked_json)=1),
-    CONSTRAINT PK_PatientCandidate PRIMARY KEY(run_id,fhir_id,valid_from_raw)
+    CONSTRAINT PK_PatientCandidate PRIMARY KEY(run_id,fhir_id,valid_from_raw),
+    CONSTRAINT UQ_PatientCandidate_CandidateKey UNIQUE(candidate_key)
 );
 CREATE TABLE gold.DimPatient (
     fhir_id nvarchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,

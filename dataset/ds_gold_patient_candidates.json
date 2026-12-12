@@ -21,6 +21,10 @@
 				"type": "varchar"
 			},
 			{
+				"name": "candidate_key",
+				"type": "varchar"
+			},
+			{
 				"name": "valid_to_raw",
 				"type": "varchar"
 			},

@@ -97,8 +97,10 @@ or a supported change/history feed to satisfy strict completeness.
 3. In a **new empty dev database**, run SQL scripts using a client that
    supports `GO`, in this exact order:
    `01_schema.sql`, `02_control.sql`, `03_stage.sql`, `06_dataflow.sql`,
-   `07_gold.sql`, `04_transform.sql`, `05_views.sql`. `01` and `07` create
-   objects and are not safe migrations for an existing database.
+   `07_gold.sql`, `08_candidate_sink_key.sql`, `04_transform.sql`,
+   `05_views.sql`. `01` and `07` create objects and are not safe migrations
+   for an existing database. `08_candidate_sink_key.sql` also upgrades an
+   existing `gold.PatientCandidate` table by backfilling the sink key.
 4. Configure the `FhirRaw` database-scoped external data source and an approved
    identity credential so SQL can read the ADLS filesystem through
    `OPENROWSET(BULK ... SINGLE_CLOB, CODEPAGE='65001')`. Validate support for
