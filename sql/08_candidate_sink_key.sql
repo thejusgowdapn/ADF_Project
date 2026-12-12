@@ -13,7 +13,13 @@ GO
 UPDATE gold.PatientCandidate
 SET candidate_key = LOWER(CONVERT(varchar(64), HASHBYTES(
     'SHA2_256',
-    CONVERT(varchar(max), CONCAT(run_id, '|', fhir_id, '|', valid_from_raw))
+    CONVERT(varchar(max), CONCAT(
+        run_id COLLATE SQL_Latin1_General_CP1_CI_AS,
+        '|' COLLATE SQL_Latin1_General_CP1_CI_AS,
+        CONVERT(varchar(64), fhir_id) COLLATE SQL_Latin1_General_CP1_CI_AS,
+        '|' COLLATE SQL_Latin1_General_CP1_CI_AS,
+        valid_from_raw COLLATE SQL_Latin1_General_CP1_CI_AS
+    ))
 ), 2))
 WHERE candidate_key IS NULL;
 GO

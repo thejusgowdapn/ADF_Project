@@ -36,7 +36,13 @@ BEGIN TRY
     )
     INSERT gold.PatientCandidate(candidate_key,run_id,fhir_id,valid_from_raw,valid_to_raw,is_current,attribute_hash,tracked_json)
     SELECT LOWER(CONVERT(varchar(64),HASHBYTES('SHA2_256',
-               CONVERT(varchar(max),CONCAT(run_id,'|',fhir_id,'|',valid_from_raw))),2)),
+               CONVERT(varchar(max),CONCAT(
+                   run_id COLLATE SQL_Latin1_General_CP1_CI_AS,
+                   '|' COLLATE SQL_Latin1_General_CP1_CI_AS,
+                   CONVERT(varchar(64),fhir_id) COLLATE SQL_Latin1_General_CP1_CI_AS,
+                   '|' COLLATE SQL_Latin1_General_CP1_CI_AS,
+                   valid_from_raw COLLATE SQL_Latin1_General_CP1_CI_AS
+               ))),2)),
            run_id,fhir_id,valid_from_raw,valid_to_raw,CASE WHEN valid_to_raw IS NULL THEN 1 ELSE 0 END,
            CONVERT(varchar(64),HASHBYTES('SHA2_256',tracked_json),2),tracked_json FROM intervals;
     EXEC ctl.TransformAndCommit @run;
@@ -76,7 +82,13 @@ BEGIN TRY
     )
     INSERT gold.PatientCandidate(candidate_key,run_id,fhir_id,valid_from_raw,valid_to_raw,is_current,attribute_hash,tracked_json)
     SELECT LOWER(CONVERT(varchar(64),HASHBYTES('SHA2_256',
-               CONVERT(varchar(max),CONCAT(run_id,'|',fhir_id,'|',valid_from_raw))),2)),
+               CONVERT(varchar(max),CONCAT(
+                   run_id COLLATE SQL_Latin1_General_CP1_CI_AS,
+                   '|' COLLATE SQL_Latin1_General_CP1_CI_AS,
+                   CONVERT(varchar(64),fhir_id) COLLATE SQL_Latin1_General_CP1_CI_AS,
+                   '|' COLLATE SQL_Latin1_General_CP1_CI_AS,
+                   valid_from_raw COLLATE SQL_Latin1_General_CP1_CI_AS
+               ))),2)),
            run_id,fhir_id,valid_from_raw,valid_to_raw,CASE WHEN valid_to_raw IS NULL THEN 1 ELSE 0 END,
            CONVERT(varchar(64),HASHBYTES('SHA2_256',tracked_json),2),tracked_json FROM intervals;
     EXEC ctl.TransformAndCommit @run2;
