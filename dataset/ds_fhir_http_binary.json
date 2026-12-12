@@ -1,0 +1,26 @@
+{
+  "name": "ds_fhir_http_binary",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_fhir_http",
+      "type": "LinkedServiceReference",
+      "parameters": {
+        "url": {
+          "value": "@dataset().url",
+          "type": "Expression"
+        }
+      }
+    },
+    "parameters": {
+      "url": {
+        "type": "String"
+      }
+    },
+    "type": "Binary",
+    "typeProperties": {
+      "location": {
+        "type": "HttpServerLocation"
+      }
+    }
+  }
+}

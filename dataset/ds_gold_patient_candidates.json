@@ -1,0 +1,15 @@
+{
+  "name": "ds_gold_patient_candidates",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_fhir_sql",
+      "type": "LinkedServiceReference"
+    },
+    "type": "AzureSqlTable",
+    "schema": [],
+    "typeProperties": {
+      "schema": "gold",
+      "table": "PatientCandidate"
+    }
+  }
+}

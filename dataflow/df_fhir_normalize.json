@@ -1,0 +1,69 @@
+{
+  "name": "df_fhir_normalize",
+  "properties": {
+    "type": "MappingDataFlow",
+    "typeProperties": {
+      "sources": [
+        {
+          "dataset": {
+            "referenceName": "ds_dataflow_input",
+            "type": "DatasetReference"
+          },
+          "name": "FhirVersions"
+        }
+      ],
+      "sinks": [
+        {
+          "dataset": {
+            "referenceName": "ds_dataflow_projection",
+            "type": "DatasetReference"
+          },
+          "name": "SilverProjection"
+        }
+      ],
+      "transformations": [
+        {
+          "name": "NormalizeFHIR"
+        },
+        {
+          "name": "MarkUpsert"
+        }
+      ],
+      "scriptLines": [
+        "source(output(",
+        "     version_row_id as long,",
+        "     resource_type as string,",
+        "     raw_gender as string,",
+        "     raw_status as string,",
+        "     raw_unit_code as string,",
+        "     raw_quantity as string",
+        "   ),",
+        "   allowSchemaDrift: false,",
+        "   validateSchema: false,",
+        "   isolationLevel: 'READ_COMMITTED',",
+        "   format: 'table') ~> FhirVersions",
+        "FhirVersions derive(",
+        "   normalized_gender = trim(raw_gender),",
+        "   normalized_status = trim(raw_status),",
+        "   normalized_unit_code = raw_unit_code,",
+        "   quantity_value = toDecimal(raw_quantity,28,10)",
+        ") ~> NormalizeFHIR",
+        "NormalizeFHIR alterRow(upsertIf(true())) ~> MarkUpsert",
+        "MarkUpsert sink(",
+        "   allowSchemaDrift: false,",
+        "   validateSchema: false,",
+        "   deletable: false,",
+        "   insertable: true,",
+        "   updateable: false,",
+        "   upsertable: true,",
+        "   keys:['version_row_id'],",
+        "   format: 'table',",
+        "   skipDuplicateMapInputs: true,",
+        "   skipDuplicateMapOutputs: true,",
+        "   errorHandlingOption: 'stopOnFirstError',",
+        "   mapColumn(version_row_id,resource_type,normalized_gender,normalized_status,normalized_unit_code,quantity_value)",
+        ") ~> SilverProjection"
+      ]
+    }
+  }
+}

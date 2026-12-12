@@ -1,0 +1,13 @@
+{
+  "name": "ls_fhir_sql",
+  "properties": {
+    "type": "AzureSqlDatabase",
+    "typeProperties": {
+      "server": "REPLACE_WITH_SQL_SERVER.database.windows.net",
+      "database": "REPLACE_WITH_SQL_DATABASE",
+      "authenticationType": "SystemAssignedManagedIdentity",
+      "encrypt": "mandatory",
+      "trustServerCertificate": false
+    }
+  }
+}

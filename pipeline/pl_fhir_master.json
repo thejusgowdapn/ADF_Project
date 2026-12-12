@@ -1,0 +1,575 @@
+{
+  "name": "pl_fhir_master",
+  "properties": {
+    "description": "ADF master: lease, sequential FHIR ingestion, data flow, SQL commit.",
+    "parameters": {
+      "filesystem": {
+        "type": "String",
+        "defaultValue": "fhir-raw"
+      },
+      "pageSize": {
+        "type": "Int",
+        "defaultValue": 50
+      },
+      "maxPages": {
+        "type": "Int",
+        "defaultValue": 1000
+      }
+    },
+    "activities": [
+      {
+        "name": "BeginRun",
+        "type": "Script",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "policy": {
+          "timeout": "00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": "EXEC ctl.BeginRun @run_id=@run_id",
+              "parameters": [
+                {
+                  "name": "run_id",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@pipeline().RunId",
+                    "type": "Expression"
+                  }
+                }
+              ]
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:25:00"
+        }
+      },
+      {
+        "name": "IngestPatient",
+        "type": "ExecutePipeline",
+        "dependsOn": [
+          {
+            "activity": "BeginRun",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "pipeline": {
+            "referenceName": "pl_fhir_ingest_resource",
+            "type": "PipelineReference"
+          },
+          "waitOnCompletion": true,
+          "parameters": {
+            "resourceType": "Patient",
+            "masterRunId": {
+              "value": "@pipeline().RunId",
+              "type": "Expression"
+            },
+            "filesystem": {
+              "value": "@pipeline().parameters.filesystem",
+              "type": "Expression"
+            },
+            "pageSize": {
+              "value": "@pipeline().parameters.pageSize",
+              "type": "Expression"
+            },
+            "maxPages": {
+              "value": "@pipeline().parameters.maxPages",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "IngestEncounter",
+        "type": "ExecutePipeline",
+        "dependsOn": [
+          {
+            "activity": "IngestPatient",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "pipeline": {
+            "referenceName": "pl_fhir_ingest_resource",
+            "type": "PipelineReference"
+          },
+          "waitOnCompletion": true,
+          "parameters": {
+            "resourceType": "Encounter",
+            "masterRunId": {
+              "value": "@pipeline().RunId",
+              "type": "Expression"
+            },
+            "filesystem": {
+              "value": "@pipeline().parameters.filesystem",
+              "type": "Expression"
+            },
+            "pageSize": {
+              "value": "@pipeline().parameters.pageSize",
+              "type": "Expression"
+            },
+            "maxPages": {
+              "value": "@pipeline().parameters.maxPages",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "IngestObservation",
+        "type": "ExecutePipeline",
+        "dependsOn": [
+          {
+            "activity": "IngestEncounter",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "pipeline": {
+            "referenceName": "pl_fhir_ingest_resource",
+            "type": "PipelineReference"
+          },
+          "waitOnCompletion": true,
+          "parameters": {
+            "resourceType": "Observation",
+            "masterRunId": {
+              "value": "@pipeline().RunId",
+              "type": "Expression"
+            },
+            "filesystem": {
+              "value": "@pipeline().parameters.filesystem",
+              "type": "Expression"
+            },
+            "pageSize": {
+              "value": "@pipeline().parameters.pageSize",
+              "type": "Expression"
+            },
+            "maxPages": {
+              "value": "@pipeline().parameters.maxPages",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "IngestCondition",
+        "type": "ExecutePipeline",
+        "dependsOn": [
+          {
+            "activity": "IngestObservation",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "pipeline": {
+            "referenceName": "pl_fhir_ingest_resource",
+            "type": "PipelineReference"
+          },
+          "waitOnCompletion": true,
+          "parameters": {
+            "resourceType": "Condition",
+            "masterRunId": {
+              "value": "@pipeline().RunId",
+              "type": "Expression"
+            },
+            "filesystem": {
+              "value": "@pipeline().parameters.filesystem",
+              "type": "Expression"
+            },
+            "pageSize": {
+              "value": "@pipeline().parameters.pageSize",
+              "type": "Expression"
+            },
+            "maxPages": {
+              "value": "@pipeline().parameters.maxPages",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "TransformAndCommit",
+        "type": "ExecutePipeline",
+        "dependsOn": [
+          {
+            "activity": "IngestCondition",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "pipeline": {
+            "referenceName": "pl_fhir_transform",
+            "type": "PipelineReference"
+          },
+          "waitOnCompletion": true,
+          "parameters": {
+            "masterRunId": {
+              "value": "@pipeline().RunId",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "RecordFailure_IngestPatient",
+        "type": "Script",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "policy": {
+          "timeout": "00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": "EXEC ctl.FailRun @run_id=@run_id, @error_code=@error_code",
+              "parameters": [
+                {
+                  "name": "run_id",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@pipeline().RunId",
+                    "type": "Expression"
+                  }
+                },
+                {
+                  "name": "error_code",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@'IngestPatient_FAILED'",
+                    "type": "Expression"
+                  }
+                }
+              ]
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:25:00"
+        },
+        "dependsOn": [
+          {
+            "activity": "IngestPatient",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Fail_IngestPatient",
+        "type": "Fail",
+        "typeProperties": {
+          "errorCode": "FHIR_RAW_ERROR",
+          "message": "FHIR pipeline failed; investigate the named activity in restricted monitoring."
+        },
+        "dependsOn": [
+          {
+            "activity": "RecordFailure_IngestPatient",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "RecordFailure_IngestEncounter",
+        "type": "Script",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "policy": {
+          "timeout": "00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": "EXEC ctl.FailRun @run_id=@run_id, @error_code=@error_code",
+              "parameters": [
+                {
+                  "name": "run_id",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@pipeline().RunId",
+                    "type": "Expression"
+                  }
+                },
+                {
+                  "name": "error_code",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@'IngestEncounter_FAILED'",
+                    "type": "Expression"
+                  }
+                }
+              ]
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:25:00"
+        },
+        "dependsOn": [
+          {
+            "activity": "IngestEncounter",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Fail_IngestEncounter",
+        "type": "Fail",
+        "typeProperties": {
+          "errorCode": "FHIR_RAW_ERROR",
+          "message": "FHIR pipeline failed; investigate the named activity in restricted monitoring."
+        },
+        "dependsOn": [
+          {
+            "activity": "RecordFailure_IngestEncounter",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "RecordFailure_IngestObservation",
+        "type": "Script",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "policy": {
+          "timeout": "00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": "EXEC ctl.FailRun @run_id=@run_id, @error_code=@error_code",
+              "parameters": [
+                {
+                  "name": "run_id",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@pipeline().RunId",
+                    "type": "Expression"
+                  }
+                },
+                {
+                  "name": "error_code",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@'IngestObservation_FAILED'",
+                    "type": "Expression"
+                  }
+                }
+              ]
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:25:00"
+        },
+        "dependsOn": [
+          {
+            "activity": "IngestObservation",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Fail_IngestObservation",
+        "type": "Fail",
+        "typeProperties": {
+          "errorCode": "FHIR_RAW_ERROR",
+          "message": "FHIR pipeline failed; investigate the named activity in restricted monitoring."
+        },
+        "dependsOn": [
+          {
+            "activity": "RecordFailure_IngestObservation",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "RecordFailure_IngestCondition",
+        "type": "Script",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "policy": {
+          "timeout": "00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": "EXEC ctl.FailRun @run_id=@run_id, @error_code=@error_code",
+              "parameters": [
+                {
+                  "name": "run_id",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@pipeline().RunId",
+                    "type": "Expression"
+                  }
+                },
+                {
+                  "name": "error_code",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@'IngestCondition_FAILED'",
+                    "type": "Expression"
+                  }
+                }
+              ]
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:25:00"
+        },
+        "dependsOn": [
+          {
+            "activity": "IngestCondition",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Fail_IngestCondition",
+        "type": "Fail",
+        "typeProperties": {
+          "errorCode": "FHIR_RAW_ERROR",
+          "message": "FHIR pipeline failed; investigate the named activity in restricted monitoring."
+        },
+        "dependsOn": [
+          {
+            "activity": "RecordFailure_IngestCondition",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "RecordFailure_TransformAndCommit",
+        "type": "Script",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "policy": {
+          "timeout": "00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": "EXEC ctl.FailRun @run_id=@run_id, @error_code=@error_code",
+              "parameters": [
+                {
+                  "name": "run_id",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@pipeline().RunId",
+                    "type": "Expression"
+                  }
+                },
+                {
+                  "name": "error_code",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@'TransformAndCommit_FAILED'",
+                    "type": "Expression"
+                  }
+                }
+              ]
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:25:00"
+        },
+        "dependsOn": [
+          {
+            "activity": "TransformAndCommit",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Fail_TransformAndCommit",
+        "type": "Fail",
+        "typeProperties": {
+          "errorCode": "FHIR_RAW_ERROR",
+          "message": "FHIR pipeline failed; investigate the named activity in restricted monitoring."
+        },
+        "dependsOn": [
+          {
+            "activity": "RecordFailure_TransformAndCommit",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ]
+      }
+    ],
+    "annotations": []
+  }
+}

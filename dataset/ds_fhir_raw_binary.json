@@ -1,0 +1,38 @@
+{
+  "name": "ds_fhir_raw_binary",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_fhir_adls",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "filesystem": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      },
+      "filename": {
+        "type": "String"
+      }
+    },
+    "type": "Binary",
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobFSLocation",
+        "fileSystem": {
+          "value": "@dataset().filesystem",
+          "type": "Expression"
+        },
+        "folderPath": {
+          "value": "@dataset().folder",
+          "type": "Expression"
+        },
+        "fileName": {
+          "value": "@dataset().filename",
+          "type": "Expression"
+        }
+      }
+    }
+  }
+}

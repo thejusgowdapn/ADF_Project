@@ -1,0 +1,152 @@
+{
+  "name": "pl_fhir_transform",
+  "properties": {
+    "description": "Expand, normalize, build gold Patient SCD2, then atomically publish and commit watermarks.",
+    "parameters": {
+      "masterRunId": {
+        "type": "String"
+      }
+    },
+    "activities": [
+      {
+        "name": "ExpandEntries",
+        "type": "Script",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "policy": {
+          "timeout": "00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": "EXEC stg.ExpandRun @run_id=@run_id",
+              "parameters": [
+                {
+                  "name": "run_id",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@pipeline().parameters.masterRunId",
+                    "type": "Expression"
+                  }
+                }
+              ]
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:25:00"
+        }
+      },
+      {
+        "name": "NormalizeFHIR",
+        "type": "ExecuteDataFlow",
+        "dependsOn": [
+          {
+            "activity": "ExpandEntries",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "02:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": true,
+          "secureInput": true
+        },
+        "typeProperties": {
+          "dataflow": {
+            "referenceName": "df_fhir_normalize",
+            "type": "DataFlowReference"
+          },
+          "compute": {
+            "coreCount": 8,
+            "computeType": "General"
+          },
+          "traceLevel": "Coarse"
+        }
+      },
+      {
+        "name": "BuildGoldPatientSCD2",
+        "type": "ExecuteDataFlow",
+        "dependsOn": [
+          {
+            "activity": "NormalizeFHIR",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "02:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": true,
+          "secureInput": true
+        },
+        "typeProperties": {
+          "dataflow": {
+            "referenceName": "df_gold_patient_scd2",
+            "type": "DataFlowReference"
+          },
+          "compute": {
+            "coreCount": 8,
+            "computeType": "General"
+          },
+          "traceLevel": "Coarse"
+        }
+      },
+      {
+        "name": "TransformAndCommit",
+        "type": "Script",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "policy": {
+          "timeout": "00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": "EXEC ctl.TransformAndCommit @run_id=@run_id",
+              "parameters": [
+                {
+                  "name": "run_id",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@pipeline().parameters.masterRunId",
+                    "type": "Expression"
+                  }
+                }
+              ]
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:25:00"
+        },
+        "dependsOn": [
+          {
+            "activity": "BuildGoldPatientSCD2",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "annotations": []
+  }
+}

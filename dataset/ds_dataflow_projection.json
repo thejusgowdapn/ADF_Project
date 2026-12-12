@@ -1,0 +1,15 @@
+{
+  "name": "ds_dataflow_projection",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_fhir_sql",
+      "type": "LinkedServiceReference"
+    },
+    "type": "AzureSqlTable",
+    "schema": [],
+    "typeProperties": {
+      "schema": "stg",
+      "table": "DataFlowProjection"
+    }
+  }
+}

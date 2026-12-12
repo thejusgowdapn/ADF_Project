@@ -1,0 +1,9 @@
+{
+  "name": "ls_fhir_adls",
+  "properties": {
+    "type": "AzureBlobFS",
+    "typeProperties": {
+      "url": "https://REPLACE_WITH_STORAGE_ACCOUNT.dfs.core.windows.net"
+    }
+  }
+}

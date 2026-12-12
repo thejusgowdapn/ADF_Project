@@ -1,0 +1,15 @@
+{
+  "name": "ds_gold_patient_versions",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_fhir_sql",
+      "type": "LinkedServiceReference"
+    },
+    "type": "AzureSqlTable",
+    "schema": [],
+    "typeProperties": {
+      "schema": "silver",
+      "table": "vw_PatientObservedVersions"
+    }
+  }
+}

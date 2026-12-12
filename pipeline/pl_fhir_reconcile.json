@@ -1,0 +1,34 @@
+{
+  "name": "pl_fhir_reconcile",
+  "properties": {
+    "description": "Reconcile expired lease owners; schedule separately after testing.",
+    "activities": [
+      {
+        "name": "ReconcileExpiredRuns",
+        "type": "Script",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "policy": {
+          "timeout": "00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": "EXEC ctl.ReconcileExpiredRuns",
+              "parameters": []
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:25:00"
+        }
+      }
+    ],
+    "annotations": []
+  }
+}

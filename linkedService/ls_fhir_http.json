@@ -1,0 +1,19 @@
+{
+  "name": "ls_fhir_http",
+  "properties": {
+    "parameters": {
+      "url": {
+        "type": "String"
+      }
+    },
+    "type": "HttpServer",
+    "typeProperties": {
+      "url": {
+        "value": "@linkedService().url",
+        "type": "Expression"
+      },
+      "enableServerCertificateValidation": true,
+      "authenticationType": "Anonymous"
+    }
+  }
+}

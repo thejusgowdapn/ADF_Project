@@ -1,0 +1,70 @@
+{
+  "name": "df_gold_patient_scd2",
+  "properties": {
+    "type": "MappingDataFlow",
+    "typeProperties": {
+      "sources": [
+        {
+          "dataset": {
+            "referenceName": "ds_gold_patient_versions",
+            "type": "DatasetReference"
+          },
+          "name": "PatientVersions"
+        }
+      ],
+      "sinks": [
+        {
+          "dataset": {
+            "referenceName": "ds_gold_patient_candidates",
+            "type": "DatasetReference"
+          },
+          "name": "PatientCandidates"
+        }
+      ],
+      "transformations": [
+        {
+          "name": "Fingerprint"
+        },
+        {
+          "name": "ComparePrevious"
+        },
+        {
+          "name": "ChangedOnly"
+        },
+        {
+          "name": "Intervals"
+        },
+        {
+          "name": "SetCurrent"
+        },
+        {
+          "name": "MarkUpsert"
+        }
+      ],
+      "scriptLines": [
+        "source(output(",
+        "  run_id as string,",
+        "  fhir_id as string,",
+        "  valid_from_raw as string,",
+        "  tracked_json as string",
+        "), allowSchemaDrift: false, validateSchema: false,",
+        "  isolationLevel: 'READ_COMMITTED', format: 'table') ~> PatientVersions",
+        "PatientVersions derive(attribute_hash = sha2(256,tracked_json)) ~> Fingerprint",
+        "Fingerprint window(over(run_id,fhir_id), asc(valid_from_raw, true),",
+        "  previous_hash = lag(attribute_hash,1)) ~> ComparePrevious",
+        "ComparePrevious filter(isNull(previous_hash) || previous_hash != attribute_hash) ~> ChangedOnly",
+        "ChangedOnly window(over(run_id,fhir_id), asc(valid_from_raw, true),",
+        "  valid_to_raw = lead(valid_from_raw,1)) ~> Intervals",
+        "Intervals derive(is_current = iif(isNull(valid_to_raw),1,0)) ~> SetCurrent",
+        "SetCurrent alterRow(upsertIf(true())) ~> MarkUpsert",
+        "MarkUpsert sink(allowSchemaDrift: false, validateSchema: false,",
+        "  deletable: false, insertable: true, updateable: false, upsertable: true,",
+        "  keys:['run_id','fhir_id','valid_from_raw'], format: 'table',",
+        "  skipDuplicateMapInputs: true, skipDuplicateMapOutputs: true,",
+        "  errorHandlingOption: 'stopOnFirstError',",
+        "  mapColumn(run_id,fhir_id,valid_from_raw,valid_to_raw,is_current,attribute_hash,tracked_json)",
+        ") ~> PatientCandidates"
+      ]
+    }
+  }
+}

@@ -1,0 +1,524 @@
+{
+  "name": "pl_fhir_ingest_resource",
+  "properties": {
+    "description": "ADF FHIR page copy and Azure SQL staging. Review README before deployment.",
+    "parameters": {
+      "resourceType": {
+        "type": "String"
+      },
+      "masterRunId": {
+        "type": "String"
+      },
+      "filesystem": {
+        "type": "String"
+      },
+      "pageSize": {
+        "type": "Int",
+        "defaultValue": 50
+      },
+      "maxPages": {
+        "type": "Int",
+        "defaultValue": 1000
+      }
+    },
+    "variables": {
+      "currentUrl": {
+        "type": "String"
+      },
+      "nextUrl": {
+        "type": "String"
+      },
+      "pageNo": {
+        "type": "String",
+        "defaultValue": "1"
+      },
+      "nextPage": {
+        "type": "String"
+      },
+      "done": {
+        "type": "Boolean",
+        "defaultValue": false
+      },
+      "failed": {
+        "type": "Boolean",
+        "defaultValue": false
+      }
+    },
+    "activities": [
+      {
+        "name": "GetResourceWindow",
+        "type": "Script",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "policy": {
+          "timeout": "00:30:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "Query",
+              "text": "EXEC ctl.GetResourceWindow @run_id=@run_id, @resource_type=@resource_type",
+              "parameters": [
+                {
+                  "name": "run_id",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@pipeline().parameters.masterRunId",
+                    "type": "Expression"
+                  }
+                },
+                {
+                  "name": "resource_type",
+                  "type": "String",
+                  "direction": "Input",
+                  "value": {
+                    "value": "@pipeline().parameters.resourceType",
+                    "type": "Expression"
+                  }
+                }
+              ]
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:25:00"
+        }
+      },
+      {
+        "name": "SetInitialUrl",
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "currentUrl",
+          "value": {
+            "value": "@concat('https://hapi.fhir.org/baseR4/',pipeline().parameters.resourceType,'?_format=json&_count=',string(pipeline().parameters.pageSize),'&_lastUpdated=ge',uriComponent(activity('GetResourceWindow').output.resultSets[0].rows[0].lowerUtc),'&_lastUpdated=lt',uriComponent(activity('GetResourceWindow').output.resultSets[0].rows[0].upperUtc))",
+            "type": "Expression"
+          }
+        },
+        "dependsOn": [
+          {
+            "activity": "GetResourceWindow",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "ReadAllPages",
+        "type": "Until",
+        "dependsOn": [
+          {
+            "activity": "SetInitialUrl",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "expression": {
+            "value": "@or(variables('done'),variables('failed'))",
+            "type": "Expression"
+          },
+          "timeout": "06:00:00",
+          "activities": [
+            {
+              "name": "CopyPageToRaw",
+              "type": "Copy",
+              "policy": {
+                "timeout": "00:20:00",
+                "retry": 3,
+                "retryIntervalInSeconds": 60,
+                "secureOutput": true,
+                "secureInput": true
+              },
+              "inputs": [
+                {
+                  "referenceName": "ds_fhir_http_binary",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "url": {
+                      "value": "@variables('currentUrl')",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "ds_fhir_raw_binary",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "filesystem": {
+                      "value": "@pipeline().parameters.filesystem",
+                      "type": "Expression"
+                    },
+                    "folder": {
+                      "value": "@concat('source=hapi/resource=',pipeline().parameters.resourceType,'/extract_date=',activity('GetResourceWindow').output.resultSets[0].rows[0].extractDate,'/run_id=',pipeline().parameters.masterRunId)",
+                      "type": "Expression"
+                    },
+                    "filename": {
+                      "value": "@concat('page-',variables('pageNo'),'.json')",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ],
+              "typeProperties": {
+                "source": {
+                  "type": "BinarySource",
+                  "storeSettings": {
+                    "type": "HttpReadSettings",
+                    "requestMethod": "Get",
+                    "additionalHeaders": "Accept: application/fhir+json\n",
+                    "httpRequestTimeout": "00:02:00"
+                  }
+                },
+                "sink": {
+                  "type": "BinarySink",
+                  "storeSettings": {
+                    "type": "AzureBlobFSWriteSettings"
+                  }
+                }
+              }
+            },
+            {
+              "name": "StagePage",
+              "type": "Script",
+              "linkedServiceName": {
+                "referenceName": "ls_fhir_sql",
+                "type": "LinkedServiceReference"
+              },
+              "policy": {
+                "timeout": "00:30:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 60,
+                "secureInput": true,
+                "secureOutput": true
+              },
+              "typeProperties": {
+                "scripts": [
+                  {
+                    "type": "Query",
+                    "text": "EXEC stg.StagePage @run_id=@run_id, @resource_type=@resource_type, @page_no=@page_no, @request_url=@request_url, @max_pages=@max_pages, @bytes_read=@bytes_read, @bytes_written=@bytes_written",
+                    "parameters": [
+                      {
+                        "name": "run_id",
+                        "type": "String",
+                        "direction": "Input",
+                        "value": {
+                          "value": "@pipeline().parameters.masterRunId",
+                          "type": "Expression"
+                        }
+                      },
+                      {
+                        "name": "resource_type",
+                        "type": "String",
+                        "direction": "Input",
+                        "value": {
+                          "value": "@pipeline().parameters.resourceType",
+                          "type": "Expression"
+                        }
+                      },
+                      {
+                        "name": "page_no",
+                        "type": "String",
+                        "direction": "Input",
+                        "value": {
+                          "value": "@variables('pageNo')",
+                          "type": "Expression"
+                        }
+                      },
+                      {
+                        "name": "request_url",
+                        "type": "String",
+                        "direction": "Input",
+                        "value": {
+                          "value": "@variables('currentUrl')",
+                          "type": "Expression"
+                        }
+                      },
+                      {
+                        "name": "max_pages",
+                        "type": "String",
+                        "direction": "Input",
+                        "value": {
+                          "value": "@string(pipeline().parameters.maxPages)",
+                          "type": "Expression"
+                        }
+                      },
+                      {
+                        "name": "bytes_read",
+                        "type": "String",
+                        "direction": "Input",
+                        "value": {
+                          "value": "@string(activity('CopyPageToRaw').output.dataRead)",
+                          "type": "Expression"
+                        }
+                      },
+                      {
+                        "name": "bytes_written",
+                        "type": "String",
+                        "direction": "Input",
+                        "value": {
+                          "value": "@string(activity('CopyPageToRaw').output.dataWritten)",
+                          "type": "Expression"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "scriptBlockExecutionTimeout": "00:25:00"
+              },
+              "dependsOn": [
+                {
+                  "activity": "CopyPageToRaw",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "CheckNext",
+              "type": "IfCondition",
+              "dependsOn": [
+                {
+                  "activity": "StagePage",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "typeProperties": {
+                "expression": {
+                  "value": "@equals(int(activity('StagePage').output.resultSets[0].rows[0].hasNext),1)",
+                  "type": "Expression"
+                },
+                "ifTrueActivities": [
+                  {
+                    "name": "SetNextUrl",
+                    "type": "SetVariable",
+                    "typeProperties": {
+                      "variableName": "nextUrl",
+                      "value": {
+                        "value": "@activity('StagePage').output.resultSets[0].rows[0].nextUrl",
+                        "type": "Expression"
+                      }
+                    }
+                  },
+                  {
+                    "name": "SetCurrentUrl",
+                    "type": "SetVariable",
+                    "typeProperties": {
+                      "variableName": "currentUrl",
+                      "value": {
+                        "value": "@variables('nextUrl')",
+                        "type": "Expression"
+                      }
+                    },
+                    "dependsOn": [
+                      {
+                        "activity": "SetNextUrl",
+                        "dependencyConditions": [
+                          "Succeeded"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "name": "CalculateNextPage",
+                    "type": "SetVariable",
+                    "typeProperties": {
+                      "variableName": "nextPage",
+                      "value": {
+                        "value": "@string(add(int(variables('pageNo')),1))",
+                        "type": "Expression"
+                      }
+                    },
+                    "dependsOn": [
+                      {
+                        "activity": "SetCurrentUrl",
+                        "dependencyConditions": [
+                          "Succeeded"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "name": "AdvancePage",
+                    "type": "SetVariable",
+                    "typeProperties": {
+                      "variableName": "pageNo",
+                      "value": {
+                        "value": "@variables('nextPage')",
+                        "type": "Expression"
+                      }
+                    },
+                    "dependsOn": [
+                      {
+                        "activity": "CalculateNextPage",
+                        "dependencyConditions": [
+                          "Succeeded"
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "ifFalseActivities": [
+                  {
+                    "name": "MarkDone",
+                    "type": "SetVariable",
+                    "typeProperties": {
+                      "variableName": "done",
+                      "value": {
+                        "value": "@true",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "FlagCopyFailure",
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "failed",
+                "value": {
+                  "value": "@true",
+                  "type": "Expression"
+                }
+              },
+              "dependsOn": [
+                {
+                  "activity": "CopyPageToRaw",
+                  "dependencyConditions": [
+                    "Failed"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "FlagStageFailure",
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "failed",
+                "value": {
+                  "value": "@true",
+                  "type": "Expression"
+                }
+              },
+              "dependsOn": [
+                {
+                  "activity": "StagePage",
+                  "dependencyConditions": [
+                    "Failed"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "FlagControlFailure",
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "failed",
+                "value": {
+                  "value": "@true",
+                  "type": "Expression"
+                }
+              },
+              "dependsOn": [
+                {
+                  "activity": "CheckNext",
+                  "dependencyConditions": [
+                    "Failed"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "CheckLoopResult",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "ReadAllPages",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "expression": {
+            "value": "@variables('failed')",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "FailedPage",
+              "type": "Fail",
+              "typeProperties": {
+                "errorCode": "FHIR_RAW_ERROR",
+                "message": "Page copy or staging failed; inspect restricted diagnostics."
+              }
+            }
+          ],
+          "ifFalseActivities": [
+            {
+              "name": "CompleteResource",
+              "type": "Script",
+              "linkedServiceName": {
+                "referenceName": "ls_fhir_sql",
+                "type": "LinkedServiceReference"
+              },
+              "policy": {
+                "timeout": "00:30:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 60,
+                "secureInput": true,
+                "secureOutput": true
+              },
+              "typeProperties": {
+                "scripts": [
+                  {
+                    "type": "NonQuery",
+                    "text": "EXEC ctl.CompleteResource @run_id=@run_id, @resource_type=@resource_type",
+                    "parameters": [
+                      {
+                        "name": "run_id",
+                        "type": "String",
+                        "direction": "Input",
+                        "value": {
+                          "value": "@pipeline().parameters.masterRunId",
+                          "type": "Expression"
+                        }
+                      },
+                      {
+                        "name": "resource_type",
+                        "type": "String",
+                        "direction": "Input",
+                        "value": {
+                          "value": "@pipeline().parameters.resourceType",
+                          "type": "Expression"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "scriptBlockExecutionTimeout": "00:25:00"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "annotations": []
+  }
+}
