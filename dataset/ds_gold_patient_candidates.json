@@ -1,15 +1,46 @@
 {
-  "name": "ds_gold_patient_candidates",
-  "properties": {
-    "linkedServiceName": {
-      "referenceName": "ls_fhir_sql",
-      "type": "LinkedServiceReference"
-    },
-    "type": "AzureSqlTable",
-    "schema": [],
-    "typeProperties": {
-      "schema": "gold",
-      "table": "PatientCandidate"
-    }
-  }
+	"name": "ds_gold_patient_candidates",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_fhir_sql",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "run_id",
+				"type": "varchar"
+			},
+			{
+				"name": "fhir_id",
+				"type": "nvarchar"
+			},
+			{
+				"name": "valid_from_raw",
+				"type": "varchar"
+			},
+			{
+				"name": "valid_to_raw",
+				"type": "varchar"
+			},
+			{
+				"name": "is_current",
+				"type": "int",
+				"precision": 10
+			},
+			{
+				"name": "attribute_hash",
+				"type": "varchar"
+			},
+			{
+				"name": "tracked_json",
+				"type": "nvarchar"
+			}
+		],
+		"typeProperties": {
+			"schema": "gold",
+			"table": "PatientCandidate"
+		}
+	}
 }

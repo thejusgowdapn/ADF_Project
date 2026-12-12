@@ -1,15 +1,44 @@
 {
-  "name": "ds_dataflow_projection",
-  "properties": {
-    "linkedServiceName": {
-      "referenceName": "ls_fhir_sql",
-      "type": "LinkedServiceReference"
-    },
-    "type": "AzureSqlTable",
-    "schema": [],
-    "typeProperties": {
-      "schema": "stg",
-      "table": "DataFlowProjection"
-    }
-  }
+	"name": "ds_dataflow_projection",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_fhir_sql",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "version_row_id",
+				"type": "bigint",
+				"precision": 19
+			},
+			{
+				"name": "resource_type",
+				"type": "varchar"
+			},
+			{
+				"name": "normalized_gender",
+				"type": "nvarchar"
+			},
+			{
+				"name": "normalized_status",
+				"type": "nvarchar"
+			},
+			{
+				"name": "normalized_unit_code",
+				"type": "nvarchar"
+			},
+			{
+				"name": "quantity_value",
+				"type": "decimal",
+				"precision": 28,
+				"scale": 10
+			}
+		],
+		"typeProperties": {
+			"schema": "stg",
+			"table": "DataFlowProjection"
+		}
+	}
 }
