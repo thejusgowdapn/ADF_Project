@@ -5,7 +5,10 @@
       "runId": { "type": "String" },
       "filesystem": { "type": "String" },
       "pageSize": { "type": "Int", "defaultValue": 50 },
-      "upperUtc": { "type": "String" }
+      "upperUtc": { "type": "String", "defaultValue": "" }
+    },
+    "variables": {
+      "upperUtcResolved": { "type": "String" }
     },
     "activities": [
       {
@@ -29,11 +32,28 @@
         }
       },
       {
+        "name": "ResolveUpperUtc",
+        "type": "SetVariable",
+        "dependsOn": [
+          {
+            "activity": "StartRun",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "typeProperties": {
+          "variableName": "upperUtcResolved",
+          "value": {
+            "value": "@if(empty(pipeline().parameters.upperUtc),utcNow(),pipeline().parameters.upperUtc)",
+            "type": "Expression"
+          }
+        }
+      },
+      {
         "name": "IngestResourcesInOrder",
         "type": "ForEach",
         "dependsOn": [
           {
-            "activity": "StartRun",
+            "activity": "ResolveUpperUtc",
             "dependencyConditions": ["Succeeded"]
           }
         ],
@@ -67,7 +87,7 @@
                     "type": "Expression"
                   },
                   "upperUtc": {
-                    "value": "@pipeline().parameters.upperUtc",
+                    "value": "@variables('upperUtcResolved')",
                     "type": "Expression"
                   },
                   "pageSize": {

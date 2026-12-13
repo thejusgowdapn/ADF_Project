@@ -170,6 +170,14 @@ finished.
    ```
 
    Replace the placeholder with the Data Factory's managed identity name.
+   Run this while connected to `fhir_simple_dev` as a Microsoft Entra
+   administrator. If ADF reports `Login failed for user
+   '<token-identified principal>'`, the token reached SQL but its identity
+   may not exist in this database or lack these permissions. Confirm the
+   identity name in the Data Factory's **Managed identity** page and check
+   `sys.database_principals`; then create/grant the user as above and retest.
+   If login still fails after the database user and grants are correct, check
+   SQL server networking/firewall for the selected ADF Integration Runtime.
 7. **Add/check datasets and flows.** Refresh the repo artifacts in Author. Make
    sure `ds_hapi_rest` uses `ls_hapi_fhir`, `ds_raw_json` uses `ls_fhir_adls`,
    and `ds_sql_table` uses `ls_fhir_sql`. Confirm the SQL dataset parameters
@@ -188,11 +196,13 @@ finished.
    - `runId`: a new GUID, for example `11111111-2222-3333-4444-555555555555`
    - `filesystem`: `raw`
    - `pageSize`: `5` for the first test
-   - `upperUtc`: a fixed UTC ISO-8601 timestamp, for example
-     `2026-12-13T15:00:00Z`
+   - `upperUtc`: leave blank to capture the current UTC time once at startup,
+     or provide a fixed UTC ISO-8601 timestamp such as `2026-12-13T15:00:00Z`
 
-   In **Monitor > Pipeline runs**, inspect each activity. Once the small run
-   succeeds, increase `pageSize` if desired.
+   The master pipeline uses the same resolved upper bound for all four
+   resources. `pageSize` controls the number of resources per API page; the
+   REST pagination rule still follows every page in the watermark window.
+   In **Monitor > Pipeline runs**, inspect each activity.
 10. **Verify the run in SQL:**
 
    ```sql
