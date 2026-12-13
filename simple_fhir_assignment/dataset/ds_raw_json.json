@@ -1,25 +1,42 @@
 {
-  "name": "ds_raw_json",
-  "properties": {
-    "linkedServiceName": {
-      "referenceName": "ls_fhir_adls",
-      "type": "LinkedServiceReference"
-    },
-    "parameters": {
-      "filesystem": { "type": "String" },
-      "folderPath": { "type": "String" },
-      "fileName": { "type": "String" }
-    },
-    "type": "Json",
-    "typeProperties": {
-      "location": {
-        "type": "AzureBlobFSLocation",
-        "fileSystem": "@dataset().filesystem",
-        "folderPath": "@dataset().folderPath",
-        "fileName": "@dataset().fileName"
-      },
-      "encodingName": "UTF-8"
-    },
-    "schema": []
-  }
+	"name": "ds_raw_json",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_fhir_adls",
+			"type": "LinkedServiceReference"
+		},
+		"parameters": {
+			"filesystem": {
+				"type": "String",
+				"defaultValue": "."
+			},
+			"folderPath": {
+				"type": "String"
+			},
+			"fileName": {
+				"type": "String"
+			}
+		},
+		"annotations": [],
+		"type": "Json",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileName": {
+					"value": "@dataset().fileName",
+					"type": "Expression"
+				},
+				"folderPath": {
+					"value": "@dataset().folderPath",
+					"type": "Expression"
+				},
+				"fileSystem": {
+					"value": "@dataset().filesystem",
+					"type": "Expression"
+				}
+			},
+			"encodingName": "UTF-8"
+		},
+		"schema": []
+	}
 }
