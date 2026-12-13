@@ -1,0 +1,89 @@
+{
+  "name": "df_gold_facts",
+  "properties": {
+    "type": "MappingDataFlow",
+    "typeProperties": {
+      "sources": [
+        {
+          "dataset": {
+            "referenceName": "ds_sql_table",
+            "type": "DatasetReference",
+            "parameters": {
+              "schemaName": "silver",
+              "tableName": "Encounter"
+            }
+          },
+          "name": "SilverEncounter"
+        },
+        {
+          "dataset": {
+            "referenceName": "ds_sql_table",
+            "type": "DatasetReference",
+            "parameters": {
+              "schemaName": "silver",
+              "tableName": "Observation"
+            }
+          },
+          "name": "SilverObservation"
+        },
+        {
+          "dataset": {
+            "referenceName": "ds_sql_table",
+            "type": "DatasetReference",
+            "parameters": {
+              "schemaName": "silver",
+              "tableName": "Condition"
+            }
+          },
+          "name": "SilverCondition"
+        }
+      ],
+      "sinks": [
+        {
+          "dataset": {
+            "referenceName": "ds_sql_table",
+            "type": "DatasetReference",
+            "parameters": {
+              "schemaName": "gold",
+              "tableName": "FactEncounter"
+            }
+          },
+          "name": "FactEncounter"
+        },
+        {
+          "dataset": {
+            "referenceName": "ds_sql_table",
+            "type": "DatasetReference",
+            "parameters": {
+              "schemaName": "gold",
+              "tableName": "FactObservation"
+            }
+          },
+          "name": "FactObservation"
+        },
+        {
+          "dataset": {
+            "referenceName": "ds_sql_table",
+            "type": "DatasetReference",
+            "parameters": {
+              "schemaName": "gold",
+              "tableName": "FactCondition"
+            }
+          },
+          "name": "FactCondition"
+        }
+      ],
+      "scriptLines": [
+        "source(output(fhir_id as string, source_last_updated_utc as timestamp, patient_id as string, status as string, class_code as string, period_start_utc as timestamp, period_end_utc as timestamp), allowSchemaDrift: false, validateSchema: false, format: 'table') ~> SilverEncounter",
+        "SilverEncounter alterRow(upsertIf(true())) ~> EncounterUpsert",
+        "EncounterUpsert sink(allowSchemaDrift: false, validateSchema: false, input(fhir_id as string, source_last_updated_utc as timestamp, patient_id as string, status as string, class_code as string, period_start_utc as timestamp, period_end_utc as timestamp), insertable: true, updateable: false, upsertable: true, deletable: false, keys:['fhir_id','source_last_updated_utc'], format: 'table', errorHandlingOption: 'stopOnFirstError', mapColumn(fhir_id, source_last_updated_utc, patient_id, status, class_code, period_start_utc, period_end_utc)) ~> FactEncounter",
+        "source(output(fhir_id as string, source_last_updated_utc as timestamp, patient_id as string, code as string, effective_datetime_utc as timestamp, numeric_value as decimal(28,10), unit as string), allowSchemaDrift: false, validateSchema: false, format: 'table') ~> SilverObservation",
+        "SilverObservation alterRow(upsertIf(true())) ~> ObservationUpsert",
+        "ObservationUpsert sink(allowSchemaDrift: false, validateSchema: false, input(fhir_id as string, source_last_updated_utc as timestamp, patient_id as string, code as string, effective_datetime_utc as timestamp, numeric_value as decimal(28,10), unit as string), insertable: true, updateable: false, upsertable: true, deletable: false, keys:['fhir_id','source_last_updated_utc'], format: 'table', errorHandlingOption: 'stopOnFirstError', mapColumn(fhir_id, source_last_updated_utc, patient_id, code, effective_datetime_utc, numeric_value, unit)) ~> FactObservation",
+        "source(output(fhir_id as string, source_last_updated_utc as timestamp, patient_id as string, clinical_status as string, code as string, onset_datetime_utc as timestamp), allowSchemaDrift: false, validateSchema: false, format: 'table') ~> SilverCondition",
+        "SilverCondition alterRow(upsertIf(true())) ~> ConditionUpsert",
+        "ConditionUpsert sink(allowSchemaDrift: false, validateSchema: false, input(fhir_id as string, source_last_updated_utc as timestamp, patient_id as string, clinical_status as string, code as string, onset_datetime_utc as timestamp), insertable: true, updateable: false, upsertable: true, deletable: false, keys:['fhir_id','source_last_updated_utc'], format: 'table', errorHandlingOption: 'stopOnFirstError', mapColumn(fhir_id, source_last_updated_utc, patient_id, clinical_status, code, onset_datetime_utc)) ~> FactCondition"
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "ds_raw_json",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_fhir_adls",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "filesystem": { "type": "String" },
+      "folderPath": { "type": "String" },
+      "fileName": { "type": "String" }
+    },
+    "type": "Json",
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobFSLocation",
+        "fileSystem": "@dataset().filesystem",
+        "folderPath": "@dataset().folderPath",
+        "fileName": "@dataset().fileName"
+      },
+      "encodingName": "UTF-8"
+    },
+    "schema": []
+  }
+}

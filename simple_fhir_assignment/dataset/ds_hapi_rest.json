@@ -1,0 +1,19 @@
+{
+  "name": "ds_hapi_rest",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_hapi_fhir",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "relativeUrl": {
+        "type": "String"
+      }
+    },
+    "type": "RestResource",
+    "typeProperties": {
+      "relativeUrl": "@dataset().relativeUrl"
+    },
+    "schema": []
+  }
+}

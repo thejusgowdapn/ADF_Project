@@ -1,0 +1,339 @@
+{
+  "name": "pl_fhir_master",
+  "properties": {
+    "parameters": {
+      "runId": { "type": "String" },
+      "filesystem": { "type": "String" },
+      "pageSize": { "type": "Int", "defaultValue": 50 },
+      "upperUtc": { "type": "String" }
+    },
+    "activities": [
+      {
+        "name": "StartRun",
+        "type": "SqlServerStoredProcedure",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "storedProcedureName": "etl.StartRun",
+          "storedProcedureParameters": {
+            "run_id": {
+              "value": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              },
+              "type": "Guid"
+            }
+          }
+        }
+      },
+      {
+        "name": "IngestResourcesInOrder",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "StartRun",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "typeProperties": {
+          "items": {
+            "value": "@createArray('Patient','Encounter','Observation','Condition')",
+            "type": "Expression"
+          },
+          "isSequential": true,
+          "activities": [
+            {
+              "name": "IngestOneResource",
+              "type": "ExecutePipeline",
+              "typeProperties": {
+                "pipeline": {
+                  "referenceName": "pl_fhir_ingest_resource",
+                  "type": "PipelineReference"
+                },
+                "waitOnCompletion": true,
+                "parameters": {
+                  "runId": {
+                    "value": "@pipeline().parameters.runId",
+                    "type": "Expression"
+                  },
+                  "resourceType": {
+                    "value": "@item()",
+                    "type": "Expression"
+                  },
+                  "filesystem": {
+                    "value": "@pipeline().parameters.filesystem",
+                    "type": "Expression"
+                  },
+                  "upperUtc": {
+                    "value": "@pipeline().parameters.upperUtc",
+                    "type": "Expression"
+                  },
+                  "pageSize": {
+                    "value": "@pipeline().parameters.pageSize",
+                    "type": "Expression"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "BuildSilver",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "IngestResourcesInOrder",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "storedProcedureName": "etl.BuildSilver",
+          "storedProcedureParameters": {
+            "run_id": {
+              "value": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              },
+              "type": "Guid"
+            }
+          }
+        }
+      },
+      {
+        "name": "LoadGoldPatientDimension",
+        "type": "ExecuteDataFlow",
+        "dependsOn": [
+          {
+            "activity": "BuildSilver",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "typeProperties": {
+          "dataflow": {
+            "referenceName": "df_gold_patient_scd2",
+            "type": "DataFlowReference"
+          },
+          "compute": { "coreCount": 8, "computeType": "General" },
+          "traceLevel": "Basic"
+        }
+      },
+      {
+        "name": "LoadGoldFacts",
+        "type": "ExecuteDataFlow",
+        "dependsOn": [
+          {
+            "activity": "LoadGoldPatientDimension",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "typeProperties": {
+          "dataflow": {
+            "referenceName": "df_gold_facts",
+            "type": "DataFlowReference"
+          },
+          "compute": { "coreCount": 8, "computeType": "General" },
+          "traceLevel": "Basic"
+        }
+      },
+      {
+        "name": "CompleteRun",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "LoadGoldFacts",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "storedProcedureName": "etl.CompleteRun",
+          "storedProcedureParameters": {
+            "run_id": {
+              "value": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              },
+              "type": "Guid"
+            }
+          }
+        }
+      },
+      {
+        "name": "LogIngestionFailure",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "IngestResourcesInOrder",
+            "dependencyConditions": ["Failed"]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "storedProcedureName": "etl.FailRun",
+          "storedProcedureParameters": {
+            "run_id": {
+              "value": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              },
+              "type": "Guid"
+            },
+            "error_message": {
+              "value": {
+                "value": "@string(activity('IngestResourcesInOrder').error.message)",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        }
+      },
+      {
+        "name": "LogSilverFailure",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "BuildSilver",
+            "dependencyConditions": ["Failed"]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "storedProcedureName": "etl.FailRun",
+          "storedProcedureParameters": {
+            "run_id": {
+              "value": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              },
+              "type": "Guid"
+            },
+            "error_message": {
+              "value": {
+                "value": "@string(activity('BuildSilver').error.message)",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        }
+      },
+      {
+        "name": "LogPatientGoldFailure",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "LoadGoldPatientDimension",
+            "dependencyConditions": ["Failed"]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "storedProcedureName": "etl.FailRun",
+          "storedProcedureParameters": {
+            "run_id": {
+              "value": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              },
+              "type": "Guid"
+            },
+            "error_message": {
+              "value": {
+                "value": "@string(activity('LoadGoldPatientDimension').error.message)",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        }
+      },
+      {
+        "name": "LogFactGoldFailure",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "LoadGoldFacts",
+            "dependencyConditions": ["Failed"]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "storedProcedureName": "etl.FailRun",
+          "storedProcedureParameters": {
+            "run_id": {
+              "value": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              },
+              "type": "Guid"
+            },
+            "error_message": {
+              "value": {
+                "value": "@string(activity('LoadGoldFacts').error.message)",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        }
+      },
+      {
+        "name": "LogCompletionFailure",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "CompleteRun",
+            "dependencyConditions": ["Failed"]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "storedProcedureName": "etl.FailRun",
+          "storedProcedureParameters": {
+            "run_id": {
+              "value": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              },
+              "type": "Guid"
+            },
+            "error_message": {
+              "value": {
+                "value": "@string(activity('CompleteRun').error.message)",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        }
+      }
+    ],
+    "annotations": []
+  }
+}

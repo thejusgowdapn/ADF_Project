@@ -1,0 +1,159 @@
+{
+  "name": "pl_fhir_ingest_resource",
+  "properties": {
+    "parameters": {
+      "runId": { "type": "String" },
+      "resourceType": { "type": "String" },
+      "filesystem": { "type": "String" },
+      "upperUtc": { "type": "String" },
+      "pageSize": { "type": "Int", "defaultValue": 50 }
+    },
+    "activities": [
+      {
+        "name": "ReadWatermark",
+        "type": "Lookup",
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "source": {
+            "type": "AzureSqlSource",
+            "sqlReaderQuery": {
+              "value": "@concat('SELECT CONVERT(varchar(33),watermark_utc,127) AS watermarkUtc FROM etl.ResourceWatermark WHERE resource_type = ''',pipeline().parameters.resourceType,'''')",
+              "type": "Expression"
+            }
+          },
+          "dataset": {
+            "referenceName": "ds_sql_table",
+            "type": "DatasetReference",
+            "parameters": {
+              "schemaName": "etl",
+              "tableName": "ResourceWatermark"
+            }
+          },
+          "firstRowOnly": true
+        }
+      },
+      {
+        "name": "CopyPaginatedResponseToRaw",
+        "type": "Copy",
+        "dependsOn": [
+          {
+            "activity": "ReadWatermark",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "policy": {
+          "timeout": "02:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "inputs": [
+          {
+            "referenceName": "ds_hapi_rest",
+            "type": "DatasetReference",
+            "parameters": {
+              "relativeUrl": {
+                "value": "@concat(pipeline().parameters.resourceType,'?_format=json&_count=',string(pipeline().parameters.pageSize),'&_lastUpdated=ge',uriComponent(activity('ReadWatermark').output.firstRow.watermarkUtc),'&_lastUpdated=lt',uriComponent(pipeline().parameters.upperUtc))",
+                "type": "Expression"
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "ds_raw_json",
+            "type": "DatasetReference",
+            "parameters": {
+              "filesystem": {
+                "value": "@pipeline().parameters.filesystem",
+                "type": "Expression"
+              },
+              "folderPath": {
+                "value": "@concat('raw/resource=',pipeline().parameters.resourceType,'/extract_date=',formatDateTime(pipeline().parameters.upperUtc,'yyyy-MM-dd'),'/run_id=',pipeline().parameters.runId)",
+                "type": "Expression"
+              },
+              "fileName": {
+                "value": "response.json",
+                "type": "Expression"
+              }
+            }
+          }
+        ],
+        "typeProperties": {
+          "source": {
+            "type": "RestSource",
+            "requestMethod": "GET",
+            "paginationRules": {
+              "AbsoluteUrl": "$.link[?(@.relation=='next')].url"
+            }
+          },
+          "sink": {
+            "type": "JsonSink",
+            "storeSettings": {
+              "type": "AzureBlobFSWriteSettings"
+            },
+            "formatSettings": {
+              "type": "JsonWriteSettings",
+              "filePattern": "setOfObjects"
+            }
+          },
+          "enableStaging": false
+        }
+      },
+      {
+        "name": "LoadBronze",
+        "type": "ExecuteDataFlow",
+        "dependsOn": [
+          {
+            "activity": "CopyPaginatedResponseToRaw",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "policy": {
+          "timeout": "01:00:00",
+          "retry": 0,
+          "secureInput": true,
+          "secureOutput": true
+        },
+        "typeProperties": {
+          "dataflow": {
+            "referenceName": "df_bronze",
+            "type": "DataFlowReference",
+            "parameters": {
+              "runId": {
+                "value": "@pipeline().parameters.runId",
+                "type": "Expression"
+              },
+              "sourceFile": {
+                "value": "@concat('raw/resource=',pipeline().parameters.resourceType,'/extract_date=',formatDateTime(pipeline().parameters.upperUtc,'yyyy-MM-dd'),'/run_id=',pipeline().parameters.runId,'/response.json')",
+                "type": "Expression"
+              },
+              "filesystem": {
+                "value": "@pipeline().parameters.filesystem",
+                "type": "Expression"
+              },
+              "folderPath": {
+                "value": "@concat('raw/resource=',pipeline().parameters.resourceType,'/extract_date=',formatDateTime(pipeline().parameters.upperUtc,'yyyy-MM-dd'),'/run_id=',pipeline().parameters.runId)",
+                "type": "Expression"
+              },
+              "fileName": {
+                "value": "response.json",
+                "type": "Expression"
+              }
+            }
+          },
+          "compute": {
+            "coreCount": 8,
+            "computeType": "General"
+          },
+          "traceLevel": "Basic"
+        }
+      }
+    ],
+    "annotations": []
+  }
+}

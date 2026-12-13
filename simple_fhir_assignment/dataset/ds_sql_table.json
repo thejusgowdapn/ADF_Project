@@ -1,0 +1,19 @@
+{
+  "name": "ds_sql_table",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_fhir_sql",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "schemaName": { "type": "String" },
+      "tableName": { "type": "String" }
+    },
+    "type": "AzureSqlTable",
+    "typeProperties": {
+      "schema": "@dataset().schemaName",
+      "table": "@dataset().tableName"
+    },
+    "schema": []
+  }
+}

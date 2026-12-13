@@ -78,7 +78,9 @@ or a supported change/history feed to satisfy strict completeness.
 * `dataset/`, `linkedService/`: Git-mode ADF object JSON. The HTTP, ADLS and
   SQL endpoints require review; no credentials are included.
 * `sql/`: schema, control procedures, page staging, silver transformations,
-  reporting, Data Flow bridge and gold candidate/promotion objects.
+  reporting, Data Flow bridge and gold candidate/promotion objects. See
+  [`sql/SQL_INTERVIEW_GUIDE.md`](./sql/SQL_INTERVIEW_GUIDE.md) for a detailed
+  explanation of each SQL script and the deployment order.
 
 ## Deploy and import into a development environment
 
