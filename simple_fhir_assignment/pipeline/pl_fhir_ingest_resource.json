@@ -144,6 +144,35 @@
                 "value": "response.json",
                 "type": "Expression"
               }
+            },
+            "datasetParameters": {
+              "FhirBundle": {
+                "filesystem": {
+                  "value": "@pipeline().parameters.filesystem",
+                  "type": "Expression"
+                },
+                "folderPath": {
+                  "value": "@concat('raw/resource=',pipeline().parameters.resourceType,'/extract_date=',formatDateTime(pipeline().parameters.upperUtc,'yyyy-MM-dd'),'/run_id=',pipeline().parameters.runId)",
+                  "type": "Expression"
+                },
+                "fileName": "response.json"
+              },
+              "BronzePatient": {
+                "schemaName": "bronze",
+                "tableName": "Patient"
+              },
+              "BronzeEncounter": {
+                "schemaName": "bronze",
+                "tableName": "Encounter"
+              },
+              "BronzeObservation": {
+                "schemaName": "bronze",
+                "tableName": "Observation"
+              },
+              "BronzeCondition": {
+                "schemaName": "bronze",
+                "tableName": "Condition"
+              }
             }
           },
           "compute": {

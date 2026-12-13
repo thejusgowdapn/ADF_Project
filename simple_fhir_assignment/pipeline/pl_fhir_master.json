@@ -194,7 +194,17 @@
 				"typeProperties": {
 					"dataflow": {
 						"referenceName": "df_gold_patient_scd2",
-						"type": "DataFlowReference"
+						"type": "DataFlowReference",
+						"datasetParameters": {
+							"SilverPatient": {
+								"schemaName": "silver",
+								"tableName": "Patient"
+							},
+							"DimPatient": {
+								"schemaName": "gold",
+								"tableName": "DimPatient"
+							}
+						}
 					},
 					"compute": {
 						"coreCount": 8,
@@ -224,7 +234,33 @@
 				"typeProperties": {
 					"dataflow": {
 						"referenceName": "df_gold_facts",
-						"type": "DataFlowReference"
+						"type": "DataFlowReference",
+						"datasetParameters": {
+							"SilverEncounter": {
+								"schemaName": "silver",
+								"tableName": "Encounter"
+							},
+							"SilverObservation": {
+								"schemaName": "silver",
+								"tableName": "Observation"
+							},
+							"SilverCondition": {
+								"schemaName": "silver",
+								"tableName": "Condition"
+							},
+							"FactEncounter": {
+								"schemaName": "gold",
+								"tableName": "FactEncounter"
+							},
+							"FactObservation": {
+								"schemaName": "gold",
+								"tableName": "FactObservation"
+							},
+							"FactCondition": {
+								"schemaName": "gold",
+								"tableName": "FactCondition"
+							}
+						}
 					},
 					"compute": {
 						"coreCount": 8,

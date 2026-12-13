@@ -183,6 +183,8 @@ finished.
    and `ds_sql_table` uses `ls_fhir_sql`. Confirm the SQL dataset parameters
    are `schemaName` and `tableName`; confirm the raw dataset parameters are
    `filesystem`, `folderPath`, and `fileName`.
+   Execute Data Flow activities must also map each named source/sink's
+   dataset parameters separately from the data-flow parameters.
 8. **Validate in ADF Studio.** Select **Validate all**. Resolve any schema or
    connector messages before publishing. Open `df_bronze` and verify its
    source projection matches the landed JSON shape. The Copy activity
