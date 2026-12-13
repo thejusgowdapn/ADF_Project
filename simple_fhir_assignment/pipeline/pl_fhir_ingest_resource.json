@@ -20,7 +20,7 @@
           "source": {
             "type": "AzureSqlSource",
             "sqlReaderQuery": {
-              "value": "@concat('SELECT CONVERT(varchar(33),watermark_utc,127) AS watermarkUtc FROM etl.ResourceWatermark WHERE resource_type = ''',pipeline().parameters.resourceType,'''')",
+              "value": "@concat('SELECT CONVERT(varchar(33),watermark_utc,127) + ''Z'' AS watermarkUtc FROM etl.ResourceWatermark WHERE resource_type = ''',pipeline().parameters.resourceType,'''')",
               "type": "Expression"
             }
           },

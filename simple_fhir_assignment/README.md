@@ -4,6 +4,9 @@ This is a small, interview-friendly implementation of the supplied FHIR
 assessment. It lives beside the original project; the original files are not
 replaced.
 
+For an interview presentation or screen-share, see the
+[hiring-manager walkthrough](./HIRING_MANAGER_WALKTHROUGH.md).
+
 ## Architecture
 
 ```text
@@ -154,8 +157,10 @@ finished.
    `OPENROWSET` support is currently documented as preview; see [Microsoft
    Learn](https://learn.microsoft.com/azure/azure-sql/database/data-virtualization-overview).
    The SQL server identity must already have storage read access before testing
-   this procedure. If your storage account differs, update the external data
-   source location in this script.
+   this procedure. The script also creates `FhirBronzeLoader` with the bulk
+   operation and credential permissions required by the procedure. If your
+   storage account differs, update the external data source location in this
+   script.
 
 4. **Open ADF Studio and connect the repo.** In the factory, choose **Launch
    Studio**. Under **Manage > Git configuration**, connect the repository and
@@ -186,9 +191,15 @@ finished.
    ALTER ROLE db_datareader ADD MEMBER [<data-factory-name>];
    ALTER ROLE db_datawriter ADD MEMBER [<data-factory-name>];
    GRANT EXECUTE ON SCHEMA::etl TO [<data-factory-name>];
+   ALTER ROLE FhirBronzeLoader ADD MEMBER [<data-factory-name>];
    ```
 
-   Replace the placeholder with the Data Factory's managed identity name.
+   Replace the placeholder with the database principal used by the ADF SQL
+   linked service. If that linked service uses SQL authentication, use its
+   existing database user instead (for example, `[dbuser]`) and don't run the
+   `CREATE USER ... FROM EXTERNAL PROVIDER` line. The `FhirBronzeLoader` role
+   grants the permissions needed for `OPENROWSET`; the loader procedure runs
+   as the caller, avoiding SQL-authentication impersonation errors.
    Run this while connected to `fhir_simple_dev` as a Microsoft Entra
    administrator. If ADF reports `Login failed for user
    '<token-identified principal>'`, the token reached SQL but its identity
@@ -259,7 +270,9 @@ the desired backfill start if needed. Use the watermark as the inclusive
 `_lastUpdated=ge...` lower bound; the Silver composite keys make replayed
 versions idempotent. Fix one upper timestamp at the start of the run and
 request `_lastUpdated=lt...` so the run has a stable window. Only move a
-watermark forward after all four resources and Gold loads succeed. If a
+watermark forward after all four resources and Gold loads succeed. The
+watermark is stored as UTC `datetime2`, so the child pipeline appends `Z` when
+building the FHIR lower-bound timestamp; this makes its timezone explicit. If a
 resource returns no rows, retain its existing watermark.
 
 ## Reporting examples

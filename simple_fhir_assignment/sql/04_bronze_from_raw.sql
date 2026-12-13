@@ -45,12 +45,15 @@ IF NOT EXISTS (
           );');
 GO
 
+ALTER TABLE bronze.Patient
+    ALTER COLUMN birth_date_raw nvarchar(80) NULL;
+GO
+
 CREATE OR ALTER PROCEDURE etl.LoadBronzeFromLanding
     @run_id_text nvarchar(36),
     @resource_type varchar(20),
     @filesystem nvarchar(128),
     @upper_utc nvarchar(40)
-WITH EXECUTE AS OWNER
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -84,7 +87,7 @@ BEGIN
                N'/run_id=', @run_id_text,
                N'/response.json');
     DECLARE @bulk_path nvarchar(500) =
-        CONCAT(N'resource=', @resource_type,
+        CONCAT(N'raw/resource=', @resource_type,
                N'/extract_date=', @extract_date,
                N'/run_id=', @run_id_text,
                N'/response.json');
@@ -100,7 +103,7 @@ BEGIN
         version_id nvarchar(100) NULL,
         active_raw nvarchar(10) NULL,
         gender_raw nvarchar(30) NULL,
-        birth_date_raw nvarchar(20) NULL,
+        birth_date_raw nvarchar(80) NULL,
         deceased_boolean_raw nvarchar(10) NULL,
         patient_reference nvarchar(200) NULL,
         status_raw nvarchar(50) NULL,
@@ -276,4 +279,15 @@ BEGIN
         THROW;
     END CATCH;
 END;
+GO
+
+IF DATABASE_PRINCIPAL_ID(N'FhirBronzeLoader') IS NULL
+    CREATE ROLE [FhirBronzeLoader];
+GO
+
+GRANT ADMINISTER DATABASE BULK OPERATIONS TO [FhirBronzeLoader];
+GRANT REFERENCES ON DATABASE SCOPED CREDENTIAL::[FhirRawManagedIdentity]
+    TO [FhirBronzeLoader];
+GRANT EXECUTE ON OBJECT::etl.LoadBronzeFromLanding
+    TO [FhirBronzeLoader];
 GO

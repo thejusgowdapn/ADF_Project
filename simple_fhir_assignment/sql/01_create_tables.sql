@@ -46,7 +46,7 @@ CREATE TABLE bronze.Patient (
     version_id nvarchar(100) NULL,
     active_raw nvarchar(10) NULL,
     gender_raw nvarchar(30) NULL,
-    birth_date_raw nvarchar(20) NULL,
+    birth_date_raw nvarchar(80) NULL,
     deceased_boolean_raw nvarchar(10) NULL,
     CONSTRAINT PK_BronzePatient PRIMARY KEY(run_id,fhir_id,last_updated_raw)
 );
