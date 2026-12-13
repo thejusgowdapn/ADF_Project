@@ -193,17 +193,13 @@ finished.
    shape differs.
 9. **Publish and run a small test.** Select **Publish all**. Trigger
    `pl_fhir_master` with:
-   - `runId`: leave blank to use the unique ADF pipeline Run ID, or provide a
-     GUID to override it
    - `filesystem`: `raw`
    - `pageSize`: `5` for the first test
-   - `upperUtc`: leave blank to capture the current UTC time once at startup,
-     or provide a fixed UTC ISO-8601 timestamp such as `2026-12-13T15:00:00Z`
 
-   The master pipeline uses the ADF pipeline Run ID for SQL/run tracking when
-   `runId` is blank, and uses the same resolved upper bound for all four
-   resources. `pageSize` controls the number of resources per API page; the
-   REST pagination rule still follows every page in the watermark window.
+   ADF generates the run ID and captures the UTC upper bound once at startup;
+   both are reused across all four resources. `pageSize` controls the number
+   of resources per API page; the REST pagination rule still follows every
+   page in the watermark window.
    In **Monitor > Pipeline runs**, inspect each activity.
 10. **Verify the run in SQL:**
 

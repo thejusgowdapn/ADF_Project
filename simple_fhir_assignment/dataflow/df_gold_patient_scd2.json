@@ -51,7 +51,7 @@
         "ChangedVersions window(over(fhir_id), asc(source_last_updated_utc, true), valid_to_utc = lead(source_last_updated_utc,1)) ~> SetIntervals",
         "SetIntervals derive(is_current = iif(isNull(valid_to_utc),1,0), valid_from_utc = source_last_updated_utc) ~> MarkCurrent",
         "MarkCurrent alterRow(upsertIf(true())) ~> UpsertRows",
-        "UpsertRows sink(allowSchemaDrift: false, validateSchema: false, input(fhir_id as string, valid_from_utc as timestamp, valid_to_utc as timestamp, is_current as integer, active as boolean, gender as string, birth_date as date, deceased_boolean as boolean, attribute_hash as string), insertable: true, updateable: true, upsertable: true, deletable: false, keys:['fhir_id','valid_from_utc'], format: 'table', errorHandlingOption: 'stopOnFirstError', mapColumn(fhir_id, valid_from_utc, valid_to_utc, is_current, active, gender, birth_date, deceased_boolean, attribute_hash)) ~> DimPatient"
+        "UpsertRows sink(allowSchemaDrift: true, validateSchema: false, input(fhir_id as string, valid_from_utc as timestamp, valid_to_utc as timestamp, is_current as integer, active as boolean, gender as string, birth_date as date, deceased_boolean as boolean, attribute_hash as string), insertable: true, updateable: true, upsertable: true, deletable: false, keys:['fhir_id','valid_from_utc'], format: 'table', errorHandlingOption: 'stopOnFirstError', mapColumn(fhir_id, valid_from_utc, valid_to_utc, is_current, active, gender, birth_date, deceased_boolean, attribute_hash)) ~> DimPatient"
       ]
     }
   }

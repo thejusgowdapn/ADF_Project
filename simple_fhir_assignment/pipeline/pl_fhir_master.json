@@ -14,7 +14,7 @@
 				"typeProperties": {
 					"variableName": "runIdResolved",
 					"value": {
-						"value": "@if(empty(pipeline().parameters.runId),pipeline().RunId,pipeline().parameters.runId)",
+						"value": "@pipeline().RunId",
 						"type": "Expression"
 					}
 				}
@@ -73,7 +73,7 @@
 				"typeProperties": {
 					"variableName": "upperUtcResolved",
 					"value": {
-						"value": "@if(empty(pipeline().parameters.upperUtc),utcNow(),pipeline().parameters.upperUtc)",
+						"value": "@utcNow()",
 						"type": "Expression"
 					}
 				}
@@ -480,9 +480,6 @@
 			}
 		],
 		"parameters": {
-			"runId": {
-				"type": "String"
-			},
 			"filesystem": {
 				"type": "String",
 				"defaultValue": "raw"
@@ -490,9 +487,6 @@
 			"pageSize": {
 				"type": "Int",
 				"defaultValue": 500
-			},
-			"upperUtc": {
-				"type": "String"
 			}
 		},
 		"variables": {
