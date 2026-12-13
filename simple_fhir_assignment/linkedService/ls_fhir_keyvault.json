@@ -1,9 +1,10 @@
 {
-  "name": "ls_fhir_keyvault",
-  "properties": {
-    "type": "AzureKeyVault",
-    "typeProperties": {
-      "baseUrl": "https://<key-vault-name>.vault.azure.net"
-    }
-  }
+	"name": "ls_fhir_keyvault",
+	"properties": {
+		"annotations": [],
+		"type": "AzureKeyVault",
+		"typeProperties": {
+			"baseUrl": "https://kev-sec-All.vault.azure.net"
+		}
+	}
 }
