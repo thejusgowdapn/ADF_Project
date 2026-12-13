@@ -1,0 +1,11 @@
+{
+  "name": "ls_hapi_fhir",
+  "properties": {
+    "type": "RestService",
+    "typeProperties": {
+      "url": "https://hapi.fhir.org/baseR4/",
+      "enableServerCertificateValidation": true,
+      "authenticationType": "Anonymous"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "ls_fhir_sql",
+  "properties": {
+    "type": "AzureSqlDatabase",
+    "typeProperties": {
+      "server": "fhirazuresql.database.windows.net",
+      "database": "fhir_simple_dev",
+      "encrypt": "mandatory",
+      "trustServerCertificate": false,
+      "authenticationType": "SystemAssignedManagedIdentity"
+    }
+  }
+}

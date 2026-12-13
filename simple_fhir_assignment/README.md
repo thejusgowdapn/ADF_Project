@@ -92,10 +92,11 @@ reporting views. No seed or clinical data is included.
 
 ## Deploy and run (development only)
 
-The JSON files are templates, not a published factory export. Azure resource
-names and credentials are deliberately not included. Mapping Data Flows incur
-compute charges while running; check the current prices for your region and
-stop/delete demo resources when finished.
+The JSON files are templates, not a published factory export. The linked
+services use the existing project's SQL and storage endpoints, but credentials
+are not included. Mapping Data Flows incur compute charges while running;
+check the current prices for your region and stop/delete demo resources when
+finished.
 
 1. **Create Azure resources.** In the Azure portal, create a resource group,
    a new Azure Data Factory (for example, `adf-fhir-simple-dev`), a new empty
@@ -140,20 +141,22 @@ stop/delete demo resources when finished.
 4. **Open ADF Studio and connect the repo.** In the factory, choose **Launch
    Studio**. Under **Manage > Git configuration**, connect the repository and
    select the collaboration branch. Set the repository root folder to
-   `simple_fhir_assignment` so ADF sees its `dataset`, `pipeline`, and
-   `dataflow` folders. Put/commit the supplied JSON files in those folders and
-   refresh Author. Alternatively, create the same artifacts manually in
-   Author. Keep linked services environment-specific; never commit passwords
-   or connection secrets.
-5. **Create three linked services** in **Manage > Linked services** with these
-   exact names:
-   - `ls_hapi_fhir`: choose REST, base URL
-     `https://hapi.fhir.org/baseR4/`, anonymous authentication.
-   - `ls_fhir_adls`: choose Azure Data Lake Storage Gen2, select the StorageV2
-     account, and use the factory's system-assigned managed identity.
-   - `ls_fhir_sql`: choose Azure SQL Database, select the SQL server and
-     **database `fhir_simple_dev`**, and use the factory's system-assigned
-     managed identity. Test each linked service connection.
+   `simple_fhir_assignment` so ADF sees its `dataset`, `pipeline`, `dataflow`,
+   and `linkedService` folders. Commit the supplied
+   JSON files in those folders and refresh Author. Alternatively, create the
+   same artifacts manually in Author. No passwords or connection secrets are
+   included.
+5. **Check the linked services** under **Manage > Linked services**. The
+   definitions are in `linkedService/`:
+   - `ls_hapi_fhir`: REST, public HAPI URL, anonymous authentication.
+   - `ls_fhir_adls`: existing project's StorageV2 endpoint and the new
+     factory's system-assigned managed identity.
+   - `ls_fhir_sql`: existing project's SQL server, database `fhir_simple_dev`,
+     and the new factory's system-assigned managed identity.
+
+   If your storage account or SQL server differs, edit the corresponding
+   linked-service JSON endpoint before committing. Test all three linked
+   services in ADF Studio.
 6. **Grant the factory identity access.** On the storage account (or `raw`
    filesystem), assign the Data Factory identity the **Storage Blob Data
    Contributor** role. In `fhir_simple_dev`, connect as an Entra administrator

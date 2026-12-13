@@ -1,0 +1,10 @@
+{
+  "name": "ls_fhir_adls",
+  "properties": {
+    "type": "AzureBlobFS",
+    "typeProperties": {
+      "url": "https://fhircusstorage.dfs.core.windows.net",
+      "authenticationType": "SystemAssignedManagedIdentity"
+    }
+  }
+}
