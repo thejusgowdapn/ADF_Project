@@ -489,7 +489,7 @@
 			},
 			"pageSize": {
 				"type": "Int",
-				"defaultValue": 50
+				"defaultValue": 500
 			},
 			"upperUtc": {
 				"type": "String"
