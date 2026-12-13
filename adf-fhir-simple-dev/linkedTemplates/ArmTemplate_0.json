@@ -1,0 +1,1223 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Data Factory name",
+			"defaultValue": "adf-fhir-simple-dev"
+		},
+		"ls_fhir_adls_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "https://fhircusstorage.dfs.core.windows.net"
+		},
+		"ls_fhir_keyvault_properties_typeProperties_baseUrl": {
+			"type": "string",
+			"defaultValue": "https://kev-sec-All.vault.azure.net"
+		},
+		"ls_hapi_fhir_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "https://hapi.fhir.org/baseR4/"
+		},
+		"ls_fhir_sql_properties_typeProperties_connectionString_secretName": {
+			"type": "string",
+			"defaultValue": "fhir-sql-connection-string"
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_fhir_adls')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureBlobFS",
+				"typeProperties": {
+					"url": "[parameters('ls_fhir_adls_properties_typeProperties_url')]",
+					"authenticationType": "SystemAssignedManagedIdentity"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_fhir_keyvault')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureKeyVault",
+				"typeProperties": {
+					"baseUrl": "[parameters('ls_fhir_keyvault_properties_typeProperties_baseUrl')]"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_hapi_fhir')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "RestService",
+				"typeProperties": {
+					"url": "[parameters('ls_hapi_fhir_properties_typeProperties_url')]",
+					"enableServerCertificateValidation": true,
+					"authenticationType": "Anonymous"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_hapi_rest')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_hapi_fhir",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"relativeUrl": {
+						"type": "String",
+						"defaultValue": "."
+					}
+				},
+				"annotations": [],
+				"type": "RestResource",
+				"typeProperties": {
+					"relativeUrl": {
+						"value": "@dataset().relativeUrl",
+						"type": "Expression"
+					}
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_hapi_fhir')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_raw_json')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_fhir_adls",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"filesystem": {
+						"type": "String",
+						"defaultValue": "."
+					},
+					"folderPath": {
+						"type": "String"
+					},
+					"fileName": {
+						"type": "String"
+					}
+				},
+				"annotations": [],
+				"type": "Json",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": {
+							"value": "@dataset().fileName",
+							"type": "Expression"
+						},
+						"folderPath": {
+							"value": "@dataset().folderPath",
+							"type": "Expression"
+						},
+						"fileSystem": {
+							"value": "@dataset().filesystem",
+							"type": "Expression"
+						}
+					},
+					"encodingName": "UTF-8"
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_fhir_adls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_fhir_sql')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureSqlDatabase",
+				"typeProperties": {
+					"connectionString": {
+						"type": "AzureKeyVaultSecret",
+						"store": {
+							"referenceName": "ls_fhir_keyvault",
+							"type": "LinkedServiceReference"
+						},
+						"secretName": "[parameters('ls_fhir_sql_properties_typeProperties_connectionString_secretName')]"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_fhir_keyvault')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_sql_table')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_fhir_sql",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"schemaName": {
+						"type": "String",
+						"defaultValue": "qw"
+					},
+					"tableName": {
+						"type": "String"
+					}
+				},
+				"annotations": [],
+				"type": "AzureSqlTable",
+				"schema": [],
+				"typeProperties": {
+					"schema": {
+						"value": "@dataset().schemaName",
+						"type": "Expression"
+					},
+					"table": {
+						"value": "@dataset().tableName",
+						"type": "Expression"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_fhir_sql')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pl_fhir_ingest_resource')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "ReadWatermark",
+						"type": "Lookup",
+						"dependsOn": [],
+						"policy": {
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"source": {
+								"type": "AzureSqlSource",
+								"sqlReaderQuery": {
+									"value": "@concat('SELECT CONVERT(varchar(33),watermark_utc,127) + ''Z'' AS watermarkUtc FROM etl.ResourceWatermark WHERE resource_type = ''',pipeline().parameters.resourceType,'''')",
+									"type": "Expression"
+								},
+								"partitionOption": "None"
+							},
+							"dataset": {
+								"referenceName": "ds_sql_table",
+								"type": "DatasetReference",
+								"parameters": {
+									"schemaName": "etl",
+									"tableName": "ResourceWatermark"
+								}
+							},
+							"firstRowOnly": true
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_fhir_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "CopyPaginatedResponseToRaw",
+						"type": "Copy",
+						"dependsOn": [
+							{
+								"activity": "ReadWatermark",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "02:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": true,
+							"secureInput": true
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"source": {
+								"type": "RestSource",
+								"httpRequestTimeout": "00:01:40",
+								"requestInterval": "00.00:00:00.010",
+								"requestMethod": "GET",
+								"paginationRules": {
+									"AbsoluteUrl": "$.link[?(@.relation=='next')].url"
+								}
+							},
+							"sink": {
+								"type": "JsonSink",
+								"storeSettings": {
+									"type": "AzureBlobFSWriteSettings"
+								},
+								"formatSettings": {
+									"type": "JsonWriteSettings",
+									"filePattern": "setOfObjects"
+								}
+							},
+							"enableStaging": false
+						},
+						"inputs": [
+							{
+								"referenceName": "ds_hapi_rest",
+								"type": "DatasetReference",
+								"parameters": {
+									"relativeUrl": {
+										"value": "@concat(pipeline().parameters.resourceType,'?_format=json&_count=',string(pipeline().parameters.pageSize),'&_lastUpdated=ge',uriComponent(activity('ReadWatermark').output.firstRow.watermarkUtc),'&_lastUpdated=lt',uriComponent(pipeline().parameters.upperUtc))",
+										"type": "Expression"
+									}
+								}
+							}
+						],
+						"outputs": [
+							{
+								"referenceName": "ds_raw_json",
+								"type": "DatasetReference",
+								"parameters": {
+									"filesystem": {
+										"value": "@pipeline().parameters.filesystem",
+										"type": "Expression"
+									},
+									"folderPath": {
+										"value": "@concat('raw/resource=',pipeline().parameters.resourceType,'/extract_date=',formatDateTime(pipeline().parameters.upperUtc,'yyyy-MM-dd'),'/run_id=',pipeline().parameters.runId)",
+										"type": "Expression"
+									},
+									"fileName": {
+										"value": "response.json",
+										"type": "Expression"
+									}
+								}
+							}
+						]
+					},
+					{
+						"name": "LoadBronze",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "CopyPaginatedResponseToRaw",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "01:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": true,
+							"secureInput": true
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "etl.LoadBronzeFromLanding",
+							"storedProcedureParameters": {
+								"run_id_text": {
+									"value": {
+										"value": "@pipeline().parameters.runId",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"resource_type": {
+									"value": {
+										"value": "@pipeline().parameters.resourceType",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"filesystem": {
+									"value": {
+										"value": "@pipeline().parameters.filesystem",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"upper_utc": {
+									"value": {
+										"value": "@pipeline().parameters.upperUtc",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_fhir_sql",
+							"type": "LinkedServiceReference"
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"runId": {
+						"type": "String"
+					},
+					"resourceType": {
+						"type": "String"
+					},
+					"filesystem": {
+						"type": "String"
+					},
+					"upperUtc": {
+						"type": "String"
+					},
+					"pageSize": {
+						"type": "Int",
+						"defaultValue": 50
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_sql_table')]",
+				"[concat(variables('factoryId'), '/datasets/ds_hapi_rest')]",
+				"[concat(variables('factoryId'), '/datasets/ds_raw_json')]",
+				"[concat(variables('factoryId'), '/linkedServices/ls_fhir_sql')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_gold_facts')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "ds_sql_table",
+								"type": "DatasetReference"
+							},
+							"name": "SilverEncounter"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_sql_table",
+								"type": "DatasetReference"
+							},
+							"name": "SilverObservation"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_sql_table",
+								"type": "DatasetReference"
+							},
+							"name": "SilverCondition"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "ds_sql_table",
+								"type": "DatasetReference"
+							},
+							"name": "FactEncounter"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_sql_table",
+								"type": "DatasetReference"
+							},
+							"name": "FactObservation"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_sql_table",
+								"type": "DatasetReference"
+							},
+							"name": "FactCondition"
+						}
+					],
+					"transformations": [
+						{
+							"name": "EncounterUpsert"
+						},
+						{
+							"name": "ObservationUpsert"
+						},
+						{
+							"name": "ConditionUpsert"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          fhir_id as string,",
+						"          source_last_updated_utc as timestamp,",
+						"          patient_id as string,",
+						"          status as string,",
+						"          class_code as string,",
+						"          period_start_utc as timestamp,",
+						"          period_end_utc as timestamp",
+						"     ),",
+						"     allowSchemaDrift: false,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> SilverEncounter",
+						"source(output(",
+						"          fhir_id as string,",
+						"          source_last_updated_utc as timestamp,",
+						"          patient_id as string,",
+						"          code as string,",
+						"          effective_datetime_utc as timestamp,",
+						"          numeric_value as decimal(28,10),",
+						"          unit as string",
+						"     ),",
+						"     allowSchemaDrift: false,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> SilverObservation",
+						"source(output(",
+						"          fhir_id as string,",
+						"          source_last_updated_utc as timestamp,",
+						"          patient_id as string,",
+						"          clinical_status as string,",
+						"          code as string,",
+						"          onset_datetime_utc as timestamp",
+						"     ),",
+						"     allowSchemaDrift: false,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> SilverCondition",
+						"SilverEncounter alterRow(upsertIf(true())) ~> EncounterUpsert",
+						"SilverObservation alterRow(upsertIf(true())) ~> ObservationUpsert",
+						"SilverCondition alterRow(upsertIf(true())) ~> ConditionUpsert",
+						"EncounterUpsert sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     deletable:false,",
+						"     insertable:true,",
+						"     updateable:false,",
+						"     upsertable:true,",
+						"     keys:['fhir_id','source_last_updated_utc'],",
+						"     format: 'table',",
+						"     errorHandlingOption: 'stopOnFirstError',",
+						"     mapColumn(",
+						"          fhir_id,",
+						"          source_last_updated_utc,",
+						"          patient_id,",
+						"          status,",
+						"          class_code,",
+						"          period_start_utc,",
+						"          period_end_utc",
+						"     )) ~> FactEncounter",
+						"ObservationUpsert sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     deletable:false,",
+						"     insertable:true,",
+						"     updateable:false,",
+						"     upsertable:true,",
+						"     keys:['fhir_id','source_last_updated_utc'],",
+						"     format: 'table',",
+						"     errorHandlingOption: 'stopOnFirstError',",
+						"     mapColumn(",
+						"          fhir_id,",
+						"          source_last_updated_utc,",
+						"          patient_id,",
+						"          code,",
+						"          effective_datetime_utc,",
+						"          numeric_value,",
+						"          unit",
+						"     )) ~> FactObservation",
+						"ConditionUpsert sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     deletable:false,",
+						"     insertable:true,",
+						"     updateable:false,",
+						"     upsertable:true,",
+						"     keys:['fhir_id','source_last_updated_utc'],",
+						"     format: 'table',",
+						"     errorHandlingOption: 'stopOnFirstError',",
+						"     mapColumn(",
+						"          fhir_id,",
+						"          source_last_updated_utc,",
+						"          patient_id,",
+						"          clinical_status,",
+						"          code,",
+						"          onset_datetime_utc",
+						"     )) ~> FactCondition"
+					]
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_sql_table')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_gold_patient_scd2')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "ds_sql_table",
+								"type": "DatasetReference"
+							},
+							"name": "SilverPatient"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "ds_sql_table",
+								"type": "DatasetReference"
+							},
+							"name": "DimPatient"
+						}
+					],
+					"transformations": [
+						{
+							"name": "ComparePrevious"
+						},
+						{
+							"name": "ChangedVersions"
+						},
+						{
+							"name": "SetIntervals"
+						},
+						{
+							"name": "MarkCurrent"
+						},
+						{
+							"name": "UpsertRows"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          fhir_id as string,",
+						"          source_last_updated_utc as timestamp,",
+						"          active as boolean,",
+						"          gender as string,",
+						"          birth_date as date,",
+						"          deceased_boolean as boolean,",
+						"          attribute_hash as string",
+						"     ),",
+						"     allowSchemaDrift: false,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> SilverPatient",
+						"SilverPatient window(over(fhir_id),",
+						"     asc(source_last_updated_utc, true),",
+						"     previous_hash = lag(attribute_hash,1)) ~> ComparePrevious",
+						"ComparePrevious filter(isNull(previous_hash) || previous_hash != attribute_hash) ~> ChangedVersions",
+						"ChangedVersions window(over(fhir_id),",
+						"     asc(source_last_updated_utc, true),",
+						"     valid_to_utc = lead(source_last_updated_utc,1)) ~> SetIntervals",
+						"SetIntervals derive(is_current = iif(isNull(valid_to_utc),1,0),",
+						"          valid_from_utc = source_last_updated_utc) ~> MarkCurrent",
+						"MarkCurrent alterRow(upsertIf(true())) ~> UpsertRows",
+						"UpsertRows sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     deletable:false,",
+						"     insertable:true,",
+						"     updateable:true,",
+						"     upsertable:true,",
+						"     keys:['fhir_id','valid_from_utc'],",
+						"     format: 'table',",
+						"     errorHandlingOption: 'stopOnFirstError',",
+						"     mapColumn(",
+						"          fhir_id,",
+						"          valid_from_utc,",
+						"          valid_to_utc,",
+						"          is_current,",
+						"          active,",
+						"          gender,",
+						"          birth_date,",
+						"          deceased_boolean,",
+						"          attribute_hash",
+						"     )) ~> DimPatient"
+					]
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_sql_table')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pl_fhir_master')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "ResolveRunId",
+						"type": "SetVariable",
+						"dependsOn": [],
+						"policy": {
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"variableName": "runIdResolved",
+							"value": {
+								"value": "@pipeline().RunId",
+								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "StartRun",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "ResolveRunId",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "etl.StartRun",
+							"storedProcedureParameters": {
+								"run_id": {
+									"value": {
+										"value": "@variables('runIdResolved')",
+										"type": "Expression"
+									},
+									"type": "Guid"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_fhir_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "ResolveUpperUtc",
+						"type": "SetVariable",
+						"dependsOn": [
+							{
+								"activity": "StartRun",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"variableName": "upperUtcResolved",
+							"value": {
+								"value": "@utcNow()",
+								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "IngestResourcesInOrder",
+						"type": "ForEach",
+						"dependsOn": [
+							{
+								"activity": "ResolveUpperUtc",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"items": {
+								"value": "@createArray('Patient','Encounter','Observation','Condition')",
+								"type": "Expression"
+							},
+							"isSequential": true,
+							"activities": [
+								{
+									"name": "IngestOneResource",
+									"type": "ExecutePipeline",
+									"dependsOn": [],
+									"policy": {
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"pipeline": {
+											"referenceName": "pl_fhir_ingest_resource",
+											"type": "PipelineReference"
+										},
+										"waitOnCompletion": true,
+										"parameters": {
+											"runId": {
+												"value": "@variables('runIdResolved')",
+												"type": "Expression"
+											},
+											"resourceType": {
+												"value": "@item()",
+												"type": "Expression"
+											},
+											"filesystem": {
+												"value": "@pipeline().parameters.filesystem",
+												"type": "Expression"
+											},
+											"upperUtc": {
+												"value": "@variables('upperUtcResolved')",
+												"type": "Expression"
+											},
+											"pageSize": {
+												"value": "@pipeline().parameters.pageSize",
+												"type": "Expression"
+											}
+										}
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "BuildSilver",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "IngestResourcesInOrder",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "etl.BuildSilver",
+							"storedProcedureParameters": {
+								"run_id": {
+									"value": {
+										"value": "@variables('runIdResolved')",
+										"type": "Expression"
+									},
+									"type": "Guid"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_fhir_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "LoadGoldPatientDimension",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "BuildSilver",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_gold_patient_scd2",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"SilverPatient": {
+										"schemaName": "silver",
+										"tableName": "Patient"
+									},
+									"DimPatient": {
+										"schemaName": "gold",
+										"tableName": "DimPatient"
+									}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Coarse"
+						}
+					},
+					{
+						"name": "LoadGoldFacts",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "LoadGoldPatientDimension",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_gold_facts",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"SilverEncounter": {
+										"schemaName": "silver",
+										"tableName": "Encounter"
+									},
+									"SilverObservation": {
+										"schemaName": "silver",
+										"tableName": "Observation"
+									},
+									"SilverCondition": {
+										"schemaName": "silver",
+										"tableName": "Condition"
+									},
+									"FactEncounter": {
+										"schemaName": "gold",
+										"tableName": "FactEncounter"
+									},
+									"FactObservation": {
+										"schemaName": "gold",
+										"tableName": "FactObservation"
+									},
+									"FactCondition": {
+										"schemaName": "gold",
+										"tableName": "FactCondition"
+									}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Coarse"
+						}
+					},
+					{
+						"name": "CompleteRun",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "LoadGoldFacts",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "etl.CompleteRun",
+							"storedProcedureParameters": {
+								"run_id": {
+									"value": {
+										"value": "@variables('runIdResolved')",
+										"type": "Expression"
+									},
+									"type": "Guid"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_fhir_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "LogIngestionFailure",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "IngestResourcesInOrder",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "etl.FailRun",
+							"storedProcedureParameters": {
+								"run_id": {
+									"value": {
+										"value": "@variables('runIdResolved')",
+										"type": "Expression"
+									},
+									"type": "Guid"
+								},
+								"error_message": {
+									"value": {
+										"value": "@string(activity('IngestResourcesInOrder').error.message)",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_fhir_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "LogSilverFailure",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "BuildSilver",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "etl.FailRun",
+							"storedProcedureParameters": {
+								"run_id": {
+									"value": {
+										"value": "@variables('runIdResolved')",
+										"type": "Expression"
+									},
+									"type": "Guid"
+								},
+								"error_message": {
+									"value": {
+										"value": "@string(activity('BuildSilver').error.message)",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_fhir_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "LogPatientGoldFailure",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "LoadGoldPatientDimension",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "etl.FailRun",
+							"storedProcedureParameters": {
+								"run_id": {
+									"value": {
+										"value": "@variables('runIdResolved')",
+										"type": "Expression"
+									},
+									"type": "Guid"
+								},
+								"error_message": {
+									"value": {
+										"value": "@string(activity('LoadGoldPatientDimension').error.message)",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_fhir_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "LogFactGoldFailure",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "LoadGoldFacts",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "etl.FailRun",
+							"storedProcedureParameters": {
+								"run_id": {
+									"value": {
+										"value": "@variables('runIdResolved')",
+										"type": "Expression"
+									},
+									"type": "Guid"
+								},
+								"error_message": {
+									"value": {
+										"value": "@string(activity('LoadGoldFacts').error.message)",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_fhir_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "LogCompletionFailure",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "CompleteRun",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "etl.FailRun",
+							"storedProcedureParameters": {
+								"run_id": {
+									"value": {
+										"value": "@variables('runIdResolved')",
+										"type": "Expression"
+									},
+									"type": "Guid"
+								},
+								"error_message": {
+									"value": {
+										"value": "@string(activity('CompleteRun').error.message)",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_fhir_sql",
+							"type": "LinkedServiceReference"
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"filesystem": {
+						"type": "String",
+						"defaultValue": "raw"
+					},
+					"pageSize": {
+						"type": "Int",
+						"defaultValue": 500
+					}
+				},
+				"variables": {
+					"runIdResolved": {
+						"type": "String"
+					},
+					"upperUtcResolved": {
+						"type": "String"
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_fhir_sql')]",
+				"[concat(variables('factoryId'), '/dataflows/df_gold_patient_scd2')]",
+				"[concat(variables('factoryId'), '/dataflows/df_gold_facts')]",
+				"[concat(variables('factoryId'), '/pipelines/pl_fhir_ingest_resource')]"
+			]
+		}
+	]
+}

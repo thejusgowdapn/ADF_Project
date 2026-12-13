@@ -1,0 +1,21 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"value": "adf-fhir-simple-dev"
+		},
+		"ls_fhir_adls_properties_typeProperties_url": {
+			"value": "https://fhircusstorage.dfs.core.windows.net"
+		},
+		"ls_fhir_keyvault_properties_typeProperties_baseUrl": {
+			"value": "https://kev-sec-All.vault.azure.net"
+		},
+		"ls_fhir_sql_properties_typeProperties_connectionString_secretName": {
+			"value": "fhir-sql-connection-string"
+		},
+		"ls_hapi_fhir_properties_typeProperties_url": {
+			"value": "https://hapi.fhir.org/baseR4/"
+		}
+	}
+}
