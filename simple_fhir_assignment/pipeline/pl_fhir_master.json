@@ -210,7 +210,7 @@
 						"coreCount": 8,
 						"computeType": "General"
 					},
-					"traceLevel": "Basic"
+					"traceLevel": "Coarse"
 				}
 			},
 			{
@@ -266,7 +266,7 @@
 						"coreCount": 8,
 						"computeType": "General"
 					},
-					"traceLevel": "Basic"
+					"traceLevel": "Coarse"
 				}
 			},
 			{
