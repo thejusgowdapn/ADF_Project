@@ -1,0 +1,9 @@
+{
+  "name": "ls_fhir_keyvault",
+  "properties": {
+    "type": "AzureKeyVault",
+    "typeProperties": {
+      "baseUrl": "https://<key-vault-name>.vault.azure.net"
+    }
+  }
+}

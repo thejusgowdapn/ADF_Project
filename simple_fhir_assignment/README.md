@@ -126,7 +126,38 @@ finished.
 
    Then open a new connection directly to `fhir_simple_dev` before running the
    project schema scripts.
-2. **Grant storage access.** The Data Factory's system-assigned managed
+2. **Provision Key Vault.** Copy the Data Factory's system-assigned managed
+   identity **Object (principal) ID** from its Managed identity page. From the
+   `simple_fhir_assignment` folder, run:
+
+   ```powershell
+   az deployment group create `
+     --resource-group "your-resource-group" `
+     --template-file .\infra\key-vault.bicep `
+     --parameters keyVaultName="your-unique-vault-name" `
+                  factoryPrincipalId="00000000-0000-0000-0000-000000000000"
+   ```
+
+   This creates an RBAC-enabled vault and grants the factory identity
+   **Key Vault Secrets User** (read-only access to secrets). The deploying
+   identity needs permission to create role assignments, such as **Owner** or
+   **User Access Administrator** at the deployment scope. In the new vault,
+   make sure your own identity has **Key Vault Secrets Officer** or equivalent
+   secret-write permissions, then create a secret named
+   `fhir-sql-connection-string`. Its value is the full
+   Azure SQL connection string, including the SQL login user ID and password,
+   for example:
+
+   ```text
+   Server=tcp:<sql-server>.database.windows.net,1433;Initial Catalog=fhir_simple_dev;Persist Security Info=False;User ID=<sql-user>;Password=<sql-password>;MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;
+   ```
+
+   Enter the real value directly in the Key Vault secret interface or through
+   an approved secret-management deployment process. Do not put credentials in
+   Bicep parameters committed to source control, pipeline JSON, or shell history.
+   The secret is referenced at runtime by the SQL linked service; it is not
+   stored in this repository.
+3. **Grant storage access.** The Data Factory's system-assigned managed
    identity needs `Storage Blob Data Contributor` on the storage account or
    `raw` filesystem so Copy can write the landing files. Azure SQL reads those
    files using the **logical SQL server's** system-assigned managed identity,
@@ -134,7 +165,7 @@ finished.
    grant it `Storage Blob Data Reader` on the storage account or `raw`
    filesystem. The SQL server and storage account must be in the same Entra
    tenant for this setup. Use your own Entra ID login to run the initial DDL.
-3. **Create the SQL objects.** Connect Azure Data Studio or SSMS directly to
+4. **Create the SQL objects.** Connect Azure Data Studio or SSMS directly to
    the `fhir_simple_dev` database. Azure SQL Database does not support switching
    databases with `USE`. Confirm the selected database, then run in order:
 
@@ -162,7 +193,7 @@ finished.
    storage account differs, update the external data source location in this
    script.
 
-4. **Open ADF Studio and connect the repo.** In the factory, choose **Launch
+5. **Open ADF Studio and connect the repo.** In the factory, choose **Launch
    Studio**. Under **Manage > Git configuration**, connect the repository and
    select the collaboration branch. Set the repository root folder to
    `simple_fhir_assignment` so ADF sees its `dataset`, `pipeline`, `dataflow`,
@@ -170,57 +201,53 @@ finished.
    JSON files in those folders and refresh Author. Alternatively, create the
    same artifacts manually in Author. No passwords or connection secrets are
    included.
-5. **Check the linked services** under **Manage > Linked services**. The
+6. **Check the linked services** under **Manage > Linked services**. The
    definitions are in `linkedService/`:
    - `ls_hapi_fhir`: REST, public HAPI URL, anonymous authentication.
    - `ls_fhir_adls`: existing project's StorageV2 endpoint and the new
      factory's system-assigned managed identity.
-   - `ls_fhir_sql`: existing project's SQL server, database `fhir_simple_dev`,
-     and the new factory's system-assigned managed identity.
+   - `ls_fhir_keyvault`: the Key Vault URL; update its placeholder with the
+     vault created above.
+   - `ls_fhir_sql`: Azure SQL connection details and SQL credentials resolved
+     from the `fhir-sql-connection-string` Key Vault secret.
 
-   If your storage account or SQL server differs, edit the corresponding
-   linked-service JSON endpoint before committing. Test all three linked
-   services in ADF Studio.
-6. **Grant the factory identity access.** On the storage account (or `raw`
+   If your storage account differs, edit its linked-service endpoint. Test all
+   four linked services in ADF Studio. The Key Vault role assignment may take
+   a few minutes to propagate.
+7. **Grant database and storage access.** On the storage account (or `raw`
    filesystem), assign the Data Factory identity the **Storage Blob Data
    Contributor** role. In `fhir_simple_dev`, connect as an Entra administrator
-   and grant the identity SQL permissions:
+   and grant the SQL database user referenced by the Key Vault secret
+   permissions. For example, if the SQL user is `dbuser`:
 
    ```sql
-   CREATE USER [<data-factory-name>] FROM EXTERNAL PROVIDER;
-   ALTER ROLE db_datareader ADD MEMBER [<data-factory-name>];
-   ALTER ROLE db_datawriter ADD MEMBER [<data-factory-name>];
-   GRANT EXECUTE ON SCHEMA::etl TO [<data-factory-name>];
-   ALTER ROLE FhirBronzeLoader ADD MEMBER [<data-factory-name>];
+   ALTER ROLE db_datareader ADD MEMBER [dbuser];
+   ALTER ROLE db_datawriter ADD MEMBER [dbuser];
+   GRANT EXECUTE ON SCHEMA::etl TO [dbuser];
+   ALTER ROLE FhirBronzeLoader ADD MEMBER [dbuser];
    ```
 
-   Replace the placeholder with the database principal used by the ADF SQL
-   linked service. If that linked service uses SQL authentication, use its
-   existing database user instead (for example, `[dbuser]`) and don't run the
-   `CREATE USER ... FROM EXTERNAL PROVIDER` line. The `FhirBronzeLoader` role
-   grants the permissions needed for `OPENROWSET`; the loader procedure runs
-   as the caller, avoiding SQL-authentication impersonation errors.
-   Run this while connected to `fhir_simple_dev` as a Microsoft Entra
-   administrator. If ADF reports `Login failed for user
-   '<token-identified principal>'`, the token reached SQL but its identity
-   may not exist in this database or lack these permissions. Confirm the
-   identity name in the Data Factory's **Managed identity** page and check
-   `sys.database_principals`; then create/grant the user as above and retest.
-   If login still fails after the database user and grants are correct, check
-   SQL server networking/firewall for the selected ADF Integration Runtime.
-7. **Add/check datasets and flows.** Refresh the repo artifacts in Author. Make
+   The database user must already exist; if it does not, create it for the
+   corresponding SQL login before applying the grants. The `FhirBronzeLoader`
+   role grants the permissions needed for `OPENROWSET`; the loader procedure
+   runs as the caller, avoiding SQL-authentication impersonation errors. If
+   ADF reports a login failure, confirm the user ID and password in the Key
+   Vault secret, verify the SQL user and grants in `sys.database_principals`,
+   and check SQL server networking/firewall for the selected Integration
+   Runtime.
+8. **Add/check datasets and flows.** Refresh the repo artifacts in Author. Make
    sure `ds_hapi_rest` uses `ls_hapi_fhir`, `ds_raw_json` uses `ls_fhir_adls`,
    and `ds_sql_table` uses `ls_fhir_sql`. Confirm the SQL dataset parameters
    are `schemaName` and `tableName`; confirm the raw dataset parameters are
    `filesystem`, `folderPath`, and `fileName`. Bronze loads through the SQL
    stored procedure; only the Gold loads use Mapping Data Flow activities.
-8. **Validate in ADF Studio.** Select **Validate all**. Resolve any schema or
+9. **Validate in ADF Studio.** Select **Validate all**. Resolve any schema or
    connector messages before publishing. The Copy activity follows the FHIR
    `next` link and writes `setOfObjects` JSON to raw storage. The SQL procedure
    expects one compact FHIR Bundle object per line, each with a `Bundle.entry`
    array. Inspect a test `response.json` in ADLS and verify that shape before
    running the Bronze loader.
-9. **Publish and run a small test.** Select **Publish all**. Trigger
+10. **Publish and run a small test.** Select **Publish all**. Trigger
    `pl_fhir_master` with:
    - `filesystem`: `raw`
    - `pageSize`: `5` for the first test
@@ -230,7 +257,7 @@ finished.
    of resources per API page; the REST pagination rule still follows every
    page in the watermark window.
    In **Monitor > Pipeline runs**, inspect each activity.
-10. **Verify the run in SQL:**
+11. **Verify the run in SQL:**
 
    ```sql
    -- Connect to fhir_simple_dev before running these queries.
@@ -247,7 +274,7 @@ finished.
    per-resource watermarks. The initial watermark is a seven-day lookback; see
    the incremental behavior section before changing it.
 
-11. After confirming the tables and views, record the requested 1-2 minute
+12. After confirming the tables and views, record the requested 1-2 minute
    walkthrough. Export the configured ADF artifacts before packaging the
    submission.
 

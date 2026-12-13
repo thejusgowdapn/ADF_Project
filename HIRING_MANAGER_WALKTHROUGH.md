@@ -64,7 +64,8 @@ Say:
 > Raw keeps the source response for traceability. Bronze preserves selected
 > source values and run/file provenance. Silver is where the project applies
 > type conversion and validation. Gold is optimized for the example reporting
-> use cases.
+> use cases. ADF retrieves the SQL connection string from Azure Key Vault at
+> runtime, so the SQL login and password are not embedded in the pipeline files.
 
 ### B. Show the master pipeline (about 90 seconds)
 
