@@ -2,18 +2,36 @@
   "name": "pl_fhir_master",
   "properties": {
     "parameters": {
-      "runId": { "type": "String" },
+      "runId": { "type": "String", "defaultValue": "" },
       "filesystem": { "type": "String" },
       "pageSize": { "type": "Int", "defaultValue": 50 },
       "upperUtc": { "type": "String", "defaultValue": "" }
     },
     "variables": {
+      "runIdResolved": { "type": "String" },
       "upperUtcResolved": { "type": "String" }
     },
     "activities": [
       {
+        "name": "ResolveRunId",
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "runIdResolved",
+          "value": {
+            "value": "@if(empty(pipeline().parameters.runId),pipeline().RunId,pipeline().parameters.runId)",
+            "type": "Expression"
+          }
+        }
+      },
+      {
         "name": "StartRun",
         "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "ResolveRunId",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
         "linkedServiceName": {
           "referenceName": "ls_fhir_sql",
           "type": "LinkedServiceReference"
@@ -23,7 +41,7 @@
           "storedProcedureParameters": {
             "run_id": {
               "value": {
-                "value": "@pipeline().parameters.runId",
+                "value": "@variables('runIdResolved')",
                 "type": "Expression"
               },
               "type": "Guid"
@@ -75,7 +93,7 @@
                 "waitOnCompletion": true,
                 "parameters": {
                   "runId": {
-                    "value": "@pipeline().parameters.runId",
+                    "value": "@variables('runIdResolved')",
                     "type": "Expression"
                   },
                   "resourceType": {
@@ -118,7 +136,7 @@
           "storedProcedureParameters": {
             "run_id": {
               "value": {
-                "value": "@pipeline().parameters.runId",
+                "value": "@variables('runIdResolved')",
                 "type": "Expression"
               },
               "type": "Guid"
@@ -180,7 +198,7 @@
           "storedProcedureParameters": {
             "run_id": {
               "value": {
-                "value": "@pipeline().parameters.runId",
+                "value": "@variables('runIdResolved')",
                 "type": "Expression"
               },
               "type": "Guid"
@@ -206,7 +224,7 @@
           "storedProcedureParameters": {
             "run_id": {
               "value": {
-                "value": "@pipeline().parameters.runId",
+                "value": "@variables('runIdResolved')",
                 "type": "Expression"
               },
               "type": "Guid"
@@ -239,7 +257,7 @@
           "storedProcedureParameters": {
             "run_id": {
               "value": {
-                "value": "@pipeline().parameters.runId",
+                "value": "@variables('runIdResolved')",
                 "type": "Expression"
               },
               "type": "Guid"
@@ -272,7 +290,7 @@
           "storedProcedureParameters": {
             "run_id": {
               "value": {
-                "value": "@pipeline().parameters.runId",
+                "value": "@variables('runIdResolved')",
                 "type": "Expression"
               },
               "type": "Guid"
@@ -305,7 +323,7 @@
           "storedProcedureParameters": {
             "run_id": {
               "value": {
-                "value": "@pipeline().parameters.runId",
+                "value": "@variables('runIdResolved')",
                 "type": "Expression"
               },
               "type": "Guid"
@@ -338,7 +356,7 @@
           "storedProcedureParameters": {
             "run_id": {
               "value": {
-                "value": "@pipeline().parameters.runId",
+                "value": "@variables('runIdResolved')",
                 "type": "Expression"
               },
               "type": "Guid"
