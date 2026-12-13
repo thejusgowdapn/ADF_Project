@@ -1,18 +1,18 @@
 {
 	"name": "ls_fhir_sql",
-	"type": "Microsoft.DataFactory/factories/linkedservices",
 	"properties": {
 		"annotations": [],
 		"type": "AzureSqlDatabase",
 		"typeProperties": {
 			"connectionString": {
 				"type": "AzureKeyVaultSecret",
-				"secretName": "fhir-sql-connection-string",
 				"store": {
 					"referenceName": "ls_fhir_keyvault",
 					"type": "LinkedServiceReference"
-				}
+				},
+				"secretName": "fhir-sql-connection-string"
 			}
 		}
-	}
+	},
+	"type": "Microsoft.DataFactory/factories/linkedservices"
 }
