@@ -13,7 +13,7 @@ HAPI FHIR R4
    v
 ADLS Gen2 raw/
    |
-   | ADF Mapping Data Flow: expand Bundle.entry into one row per resource
+   | etl.LoadBronzeFromLanding: OPENROWSET reads JSON; OPENJSON expands Bundle.entry
    v
 Azure SQL bronze.Patient / Encounter / Observation / Condition
    |
@@ -40,7 +40,9 @@ Azure SQL rpt.vw_patient_current / rpt.vw_encounters_by_patient /
   `raw/resource=<type>/extract_date=<date>/run_id=<guid>/response.json`.
 - **Bronze:** Four manually created SQL tables. Each row represents one
   resource from a Bundle and retains extracted fields plus file/run metadata.
-  The original response stays unchanged in the raw landing area.
+  `etl.LoadBronzeFromLanding` reads the original response from ADLS Gen2 with
+  SQL `OPENROWSET` and parses each Bundle entry with `OPENJSON`; the original
+  response stays unchanged in raw storage.
 - **Silver:** Four manually created, typed resource-version tables. The
   Patient table keeps versions so the Gold Data Flow can calculate history.
 - **Gold:** Data Flows populate one Patient SCD2 dimension and three
@@ -62,7 +64,8 @@ The master invokes the child four times, in this order:
 2. Requests `_lastUpdated` from the saved watermark to a fixed run upper bound.
 3. Copies the paginated JSON response to raw storage; the REST connector
    follows the Bundle `next` link.
-4. Runs the Bronze Data Flow for the landed response.
+4. Calls `etl.LoadBronzeFromLanding`, which reads that run's `response.json`
+   from ADLS and inserts its resources into the matching Bronze table.
 
 After all four child runs succeed, run `etl.BuildSilver`, then the Gold Data
 Flows, then mark the run successful and advance all four watermarks. On failure,
@@ -71,7 +74,7 @@ resource type, run ID, storage filesystem, page size, and upper bound.
 
 This intentionally avoids leases, fencing tokens, event frameworks, generic
 resource registries, and multiple promotion procedures. For the assignment,
-configure Copy/Data Flow retry and failure dependencies in ADF rather than
+configure Copy retry and failure dependencies in ADF rather than
 adding more SQL logging tables.
 
 ## SQL deployment
@@ -80,15 +83,18 @@ Run these scripts in a dedicated, empty Azure SQL database named
 `fhir_simple_dev`. It can be on the same logical SQL server as the original
 project; it does not need a separate server. Each script checks `DB_NAME()` so
 it stops if the active connection points at another database. If you choose a
-different database name, update the guard at the top of all three scripts.
+different database name, update the guard at the top of all four scripts.
 
 1. `sql/01_create_tables.sql`
 2. `sql/02_bronze_to_silver.sql`
 3. `sql/03_reporting_views.sql` (reporting layer)
+4. `sql/04_bronze_from_raw.sql` (OPENROWSET credential, external data source,
+   and Bronze loader)
 
 The scripts create the two control tables, four Bronze tables, four Silver
-tables, Gold dimension/fact tables, one transformation procedure, and example
-reporting views. No seed or clinical data is included.
+tables, Gold dimension/fact tables, run-control and transformation procedures,
+example reporting views, and the Bronze loader. The fourth script configures
+SQL access to the raw container. No seed or clinical data is included.
 
 ## Deploy and run (development only)
 
@@ -117,11 +123,14 @@ finished.
 
    Then open a new connection directly to `fhir_simple_dev` before running the
    project schema scripts.
-2. **Grant access.** In the storage account, grant the Data Factory's
-   system-assigned managed identity `Storage Blob Data Contributor` on the
-   storage account or `raw` filesystem. In Azure SQL, create a database user
-   for that managed identity and grant it read/write access plus execute on
-   schema `etl`. Use your own Entra ID login to run the initial DDL.
+2. **Grant storage access.** The Data Factory's system-assigned managed
+   identity needs `Storage Blob Data Contributor` on the storage account or
+   `raw` filesystem so Copy can write the landing files. Azure SQL reads those
+   files using the **logical SQL server's** system-assigned managed identity,
+   not the Data Factory identity: enable that identity on the SQL server and
+   grant it `Storage Blob Data Reader` on the storage account or `raw`
+   filesystem. The SQL server and storage account must be in the same Entra
+   tenant for this setup. Use your own Entra ID login to run the initial DDL.
 3. **Create the SQL objects.** Connect Azure Data Studio or SSMS directly to
    the `fhir_simple_dev` database. Azure SQL Database does not support switching
    databases with `USE`. Confirm the selected database, then run in order:
@@ -136,7 +145,17 @@ finished.
    sql/01_create_tables.sql
    sql/02_bronze_to_silver.sql
    sql/03_reporting_views.sql
+   sql/04_bronze_from_raw.sql
    ```
+
+   The fourth script creates a database-scoped credential that uses the SQL
+   logical server managed identity, then creates the `FhirRawAdls` external
+   data source and `etl.LoadBronzeFromLanding`. Azure SQL data virtualization and
+   `OPENROWSET` support is currently documented as preview; see [Microsoft
+   Learn](https://learn.microsoft.com/azure/azure-sql/database/data-virtualization-overview).
+   The SQL server identity must already have storage read access before testing
+   this procedure. If your storage account differs, update the external data
+   source location in this script.
 
 4. **Open ADF Studio and connect the repo.** In the factory, choose **Launch
    Studio**. Under **Manage > Git configuration**, connect the repository and
@@ -182,17 +201,14 @@ finished.
    sure `ds_hapi_rest` uses `ls_hapi_fhir`, `ds_raw_json` uses `ls_fhir_adls`,
    and `ds_sql_table` uses `ls_fhir_sql`. Confirm the SQL dataset parameters
    are `schemaName` and `tableName`; confirm the raw dataset parameters are
-   `filesystem`, `folderPath`, and `fileName`.
-   Execute Data Flow activities must also map each named source/sink's
-   dataset parameters separately from the data-flow parameters.
+   `filesystem`, `folderPath`, and `fileName`. Bronze loads through the SQL
+   stored procedure; only the Gold loads use Mapping Data Flow activities.
 8. **Validate in ADF Studio.** Select **Validate all**. Resolve any schema or
-   connector messages before publishing. Open `df_bronze` and verify its
-   source projection matches the landed JSON shape. The Copy activity
-   follows the FHIR `next` link and writes JSON to raw storage without applying
-   domain transformations. ADF may serialize the response into its JSON sink
-   format. Run a small test and confirm `df_bronze` sees the expected
-   `Bundle.entry` array; adjust the source projection in ADF if the landed JSON
-   shape differs.
+   connector messages before publishing. The Copy activity follows the FHIR
+   `next` link and writes `setOfObjects` JSON to raw storage. The SQL procedure
+   expects one compact FHIR Bundle object per line, each with a `Bundle.entry`
+   array. Inspect a test `response.json` in ADLS and verify that shape before
+   running the Bronze loader.
 9. **Publish and run a small test.** Select **Publish all**. Trigger
    `pl_fhir_master` with:
    - `filesystem`: `raw`
@@ -226,11 +242,12 @@ finished.
 
 The Copy activity follows the FHIR `next` link through the REST connector's
 pagination rule and writes JSON to raw storage without applying domain
-transformations. ADF may serialize the response into its JSON sink format;
-verify the landed shape in your factory before running the Bronze Data Flow.
-The assignment expects ADF pipeline/dataflow definitions to be exported from
-the configured factory. Storage account, SQL server/database, and
-authentication settings depend on your Azure subscription and are not
+transformations. The SQL procedure reads this file from Azure SQL Database
+using `OPENROWSET` and expands Bundle entries with `OPENJSON`. Verify the
+landed JSON-lines shape and Azure SQL managed-identity access in your factory
+before running. The assignment expects ADF pipeline/dataflow definitions to be
+exported from the configured factory. Storage account, SQL server/database,
+and authentication settings depend on your Azure subscription and are not
 included. Export the configured artifacts from ADF before submission.
 
 ## Incremental behavior
@@ -256,7 +273,7 @@ resource returns no rows, retain its existing watermark.
 
 This is intentionally a small assignment implementation, not a production
 clinical platform. It has not been deployed or run in Azure. Validate HAPI
-response shape, ADF pagination behavior, Data Flow JSON flattening, SQL
-connector types, and your Azure networking/authentication in a non-production
+response shape, ADF pagination behavior, SQL `OPENROWSET` JSON-lines parsing,
+SQL connector types, and Azure networking/authentication in a non-production
 environment. Do not use real clinical data. Record the requested 1-2 minute
 walkthrough yourself after a successful run.

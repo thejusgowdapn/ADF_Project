@@ -106,7 +106,7 @@
       },
       {
         "name": "LoadBronze",
-        "type": "ExecuteDataFlow",
+        "type": "SqlServerStoredProcedure",
         "dependsOn": [
           {
             "activity": "CopyPaginatedResponseToRaw",
@@ -120,66 +120,41 @@
           "secureOutput": true
         },
         "typeProperties": {
-          "dataflow": {
-            "referenceName": "df_bronze",
-            "type": "DataFlowReference",
-            "parameters": {
-              "runId": {
+          "storedProcedureName": "etl.LoadBronzeFromLanding",
+          "storedProcedureParameters": {
+            "run_id_text": {
+              "value": {
                 "value": "@pipeline().parameters.runId",
                 "type": "Expression"
               },
-              "sourceFile": {
-                "value": "@concat('raw/resource=',pipeline().parameters.resourceType,'/extract_date=',formatDateTime(pipeline().parameters.upperUtc,'yyyy-MM-dd'),'/run_id=',pipeline().parameters.runId,'/response.json')",
+              "type": "String"
+            },
+            "resource_type": {
+              "value": {
+                "value": "@pipeline().parameters.resourceType",
                 "type": "Expression"
               },
-              "filesystem": {
+              "type": "String"
+            },
+            "filesystem": {
+              "value": {
                 "value": "@pipeline().parameters.filesystem",
                 "type": "Expression"
               },
-              "folderPath": {
-                "value": "@concat('raw/resource=',pipeline().parameters.resourceType,'/extract_date=',formatDateTime(pipeline().parameters.upperUtc,'yyyy-MM-dd'),'/run_id=',pipeline().parameters.runId)",
-                "type": "Expression"
-              },
-              "fileName": {
-                "value": "response.json",
-                "type": "Expression"
-              }
+              "type": "String"
             },
-            "datasetParameters": {
-              "FhirBundle": {
-                "filesystem": {
-                  "value": "@pipeline().parameters.filesystem",
-                  "type": "Expression"
-                },
-                "folderPath": {
-                  "value": "@concat('raw/resource=',pipeline().parameters.resourceType,'/extract_date=',formatDateTime(pipeline().parameters.upperUtc,'yyyy-MM-dd'),'/run_id=',pipeline().parameters.runId)",
-                  "type": "Expression"
-                },
-                "fileName": "response.json"
+            "upper_utc": {
+              "value": {
+                "value": "@pipeline().parameters.upperUtc",
+                "type": "Expression"
               },
-              "BronzePatient": {
-                "schemaName": "bronze",
-                "tableName": "Patient"
-              },
-              "BronzeEncounter": {
-                "schemaName": "bronze",
-                "tableName": "Encounter"
-              },
-              "BronzeObservation": {
-                "schemaName": "bronze",
-                "tableName": "Observation"
-              },
-              "BronzeCondition": {
-                "schemaName": "bronze",
-                "tableName": "Condition"
-              }
+              "type": "String"
             }
-          },
-          "compute": {
-            "coreCount": 8,
-            "computeType": "General"
-          },
-          "traceLevel": "Coarse"
+          }
+        },
+        "linkedServiceName": {
+          "referenceName": "ls_fhir_sql",
+          "type": "LinkedServiceReference"
         }
       }
     ],
